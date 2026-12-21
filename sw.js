@@ -1,4 +1,4 @@
-const CACHE = 'ta3lom-v33';
+const CACHE = 'ta3lom-v34';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './data.js', './explanations.js', './essays.js', './essays_g1_exam.js', './config.js', './intro.js', './manifest.json',
   './assets/intro.mp4', './assets/logo.png', './assets/falcon.png', './assets/icon-192.png', './assets/icon-512.png', './assets/icon-maskable-512.png', './assets/apple-touch-icon.png'];
 
