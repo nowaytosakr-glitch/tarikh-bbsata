@@ -1,0 +1,768 @@
+/* تعلم التاريخ الوطني ببساطة — تطبيق أ/ عمرو أحمد صقر */
+(function () {
+  'use strict';
+
+  var D = window.APP_DATA || { g1: { lessons: [], exams: [] }, g2: { units: [], exams: [] } };
+  var GRADES = {
+    g1: { key: 'g1', name: 'الصف الأول الثانوي', short: 'أولى ثانوي' },
+    g2: { key: 'g2', name: 'الصف الثاني الثانوي بكالوريا', short: 'تانية ثانوي بكالوريا' }
+  };
+  var PHONE = '01200964098';
+  var WA = 'https://wa.me/201200964098';
+
+  var app = document.getElementById('app');
+  var gradeBtn = document.getElementById('gradeToggle');
+  var gradeLabel = document.getElementById('gradeToggleLabel');
+
+  var state = { grade: 'g1' };
+  try {
+    var g = localStorage.getItem('ta3lom:grade');
+    if (g === 'g1' || g === 'g2') state.grade = g;
+  } catch (e) {}
+  try {
+    var qg = new URLSearchParams(location.search).get('g');
+    if (qg === 'g1' || qg === 'g2') state.grade = qg;
+  } catch (e) {}
+
+  var quiz = null;
+  var CFG = window.APP_CONFIG || {};
+  var GATE = CFG.gate || { enabled: false, salt: '', hash: '' };
+  var gateMsg = '';
+
+  function gateOn() { return !!(GATE && GATE.enabled && GATE.hash); }
+  function isUnlocked() {
+    try { return localStorage.getItem('ta3lom:unlocked') === GATE.hash; } catch (e) { return false; }
+  }
+  function sha256hex(text) {
+    if (!window.crypto || !window.crypto.subtle) return Promise.reject(new Error('no crypto'));
+    var data = new TextEncoder().encode(text);
+    return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('');
+    });
+  }
+
+  /* ---------------- helpers ---------------- */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function ar(n) { return String(n); }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+
+  var LETTERS = ['أ', 'ب', 'ج', 'د'];
+
+  function g1Lessons() { return D.g1.lessons || []; }
+  function g1Exams() { return D.g1.exams || []; }
+  function g2Units() { return D.g2.units || []; }
+  function g2Lessons() {
+    var out = [];
+    g2Units().forEach(function (u) {
+      (u.lessons || []).forEach(function (l) { out.push(l); });
+    });
+    return out;
+  }
+  function countMcq(list) {
+    return list.reduce(function (s, x) { return s + (x.mcq ? x.mcq.length : 0); }, 0);
+  }
+  function cleanLessonTitle(t) { return String(t || '').replace(/^درس\s+/, '').trim(); }
+
+  function stats(gradeKey) {
+    if (gradeKey === 'g1') {
+      var ls = g1Lessons(), es = g1Exams();
+      return { mcq: countMcq(ls) + countMcq(es), lessons: ls.length, exams: es.length };
+    }
+    var g2l = g2Lessons();
+    return { mcq: countMcq(g2l), lessons: g2l.length, exams: 0 };
+  }
+
+  function setActiveTab(tab) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabbar a'), function (a) {
+      a.classList.toggle('active', a.dataset.tab === tab);
+    });
+  }
+
+  /* ---------------- views ---------------- */
+  /* ---------- العمود الفقري: كل درس = مذكرة + أسئلة + امتحان + فيديو ---------- */
+  var WA_LESSON = 'https://wa.me/201200964098?text=%D8%A3%D8%B3%D8%AA%D8%A7%D8%B0+%D8%B9%D9%85%D8%B1%D9%88%D8%8C+%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%A8%D8%B9%D8%AA%D9%84%D9%83+%D9%85%D9%84%D9%81%D8%A7%D8%AA+%D8%AF%D8%B1%D8%B3+%28%D9%85%D8%B0%D9%83%D8%B1%D8%A9+%D8%A3%D9%88+%D8%B4%D8%B1%D8%AD+%D8%A3%D9%88+%D9%81%D9%8A%D8%AF%D9%8A%D9%88%29+%D8%B9%D8%B4%D8%A7%D9%86+%D8%AA%D8%AA%D8%AD%D8%B7+%D9%81%D9%8A+%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82.';
+
+  function lessonParts(grade, idx) {
+    var l = grade === 'g1' ? g1Lessons()[idx] : g2Lessons()[idx];
+    if (!l) return null;
+    var mcq = (l.mcq || []).length, essay = (l.essay || []).length;
+    return {
+      mcq: mcq, essay: essay,
+      hasQ: (mcq + essay) > 0,
+      exam: (l.mcq || []).some(function (q) { return q.correct != null; }),
+      memo: false,
+      video: false
+    };
+  }
+
+  function partChips(p) {
+    return '<div class="pchips">' +
+      '<span class="pchip wait">مذكرة ⏳</span>' +
+      '<span class="pchip ' + (p.hasQ ? 'ok' : 'wait') + '">أسئلة ' + (p.hasQ ? '✓' : '⏳') + '</span>' +
+      '<span class="pchip ' + (p.exam ? 'ok' : 'wait') + '">امتحان ' + (p.exam ? '✓' : '⏳') + '</span>' +
+      '<span class="pchip wait">فيديو ⏳</span>' +
+      '</div>';
+  }
+
+  function lessonCardHtml(grade, idx) {
+    var l = grade === 'g1' ? g1Lessons()[idx] : g2Lessons()[idx];
+    if (!l) return '';
+    var p = lessonParts(grade, idx);
+    var title = grade === 'g1' ? cleanLessonTitle(l.title) : (l.title || l.label);
+    var sub = (grade === 'g2' && l.label ? esc(l.label) + ' · ' : '') + p.mcq + ' اختيار · ' + p.essay + ' مقالي';
+    return '<a class="lcard" href="#/lesson/' + grade + '/' + idx + '">' +
+      '<div class="lcard-top">' +
+        '<div class="row-num">' + (idx + 1) + '</div>' +
+        '<div class="row-main"><div class="row-title">' + esc(title) + '</div>' +
+        '<div class="row-sub">' + sub + '</div></div>' + goIcon() +
+      '</div>' + partChips(p) + '</a>';
+  }
+
+  function lessonList(grade) {
+    var n = grade === 'g1' ? g1Lessons().length : g2Lessons().length;
+    var out = '';
+    for (var i = 0; i < n; i++) out += lessonCardHtml(grade, i);
+    return out;
+  }
+
+  function examsBlock() {
+    if (state.grade !== 'g1') return '';
+    var rows = g1Exams().map(function (e, i) {
+      return '<a class="row" href="#/quiz/g1/exam/' + i + '">' +
+        '<div class="row-num">' + (i + 1) + '</div>' +
+        '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
+        '<div class="row-sub">' + e.mcq.length + ' اختيار · ' + e.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
+    }).join('');
+    return '<div class="section-head"><h2>الامتحانات الشاملة</h2><span class="link">' + g1Exams().length + '</span></div>' +
+      '<div class="card card-tight">' + rows + '</div>';
+  }
+
+  function viewHome() {
+    setActiveTab('home');
+    var G = GRADES[state.grade];
+    var st = stats(state.grade);
+    var last = load('ta3lom:last');
+    var lastHtml = '';
+    if (last && last.grade === state.grade) {
+      lastHtml =
+        '<div class="section-head"><h2>آخر نتيجة</h2><a class="link" href="#/exams">كل الامتحانات</a></div>' +
+        '<div class="card" style="display:flex;align-items:center;gap:12px">' +
+        '<div class="row-num" style="background:var(--gold-pale);color:var(--gold);width:44px;height:44px;font-size:13px;border-radius:13px">' +
+        esc(last.score) + '/' + esc(last.total) + '</div>' +
+        '<div class="row-main"><div class="row-title">' + esc(last.title) + '</div>' +
+        '<div class="row-sub">' + esc(last.when) + '</div></div>' +
+        '<a class="btn btn-sm btn-line" href="#/quiz/' + esc(last.grade) + '/' + esc(last.type) + '/' + esc(last.idx) + '">أعدها</a>' +
+        '</div>';
+    }
+
+    var pending = [
+      { title: 'الشرح والتفصيل', href: '#/soon/explain' },
+      { title: 'الصور والخرائط الذهنية', href: '#/soon/maps' },
+      { title: 'فيديوهات الشرح', href: '#/soon/videos' }
+    ].map(function (t) {
+      return '<a class="row" href="' + t.href + '">' +
+        '<div class="row-main"><div class="row-title">' + esc(t.title) + '</div>' +
+        '<div class="row-sub">مستني ملفاتك — اضغط تشوف المطلوب بالتفصيل</div></div>' +
+        '<span class="badge">قيد التجهيز</span></a>';
+    }).join('');
+
+    return '' +
+      '<section class="hero">' +
+        '<p class="kicker">' + esc(G.name) + ' · تاريخ وطني</p>' +
+        '<h1>تعلم التاريخ الوطني ببساطة</h1>' +
+        '<p class="hero-sub">كل درس في مكان واحد: مذكرته، أسئلته، امتحانه الإلكتروني، وفيديوهاته — مع أ/ عمرو أحمد صقر.</p>' +
+        '<div class="hero-stats">' +
+          '<div class="stat"><b>' + ar(st.mcq) + '</b><span>سؤال اختيار جاهز</span></div>' +
+          '<div class="stat"><b>' + ar(st.lessons) + '</b><span>درس</span></div>' +
+          '<div class="stat"><b>' + (state.grade === 'g1' ? ar(st.exams) : '—') + '</b><span>امتحان شامل</span></div>' +
+        '</div>' +
+        '<div class="hero-actions">' +
+          '<a class="btn" href="#/lesson/' + state.grade + '/0">ابدأ من أول درس</a>' +
+          '<a class="btn btn-ghost" href="' + (state.grade === 'g1' ? '#/exams' : '#/bank') + '">' + (state.grade === 'g1' ? 'الامتحانات' : 'بنك الأسئلة') + '</a>' +
+        '</div>' +
+      '</section>' +
+      lastHtml +
+      '<div class="section-head"><h2>الدروس</h2><span class="link">' + ar(st.lessons) + ' دروس</span></div>' +
+      '<p class="legend">كل درس فيه أربع حاجات: مذكرة، أسئلة، امتحان إلكتروني، فيديو. ✓ جاهز · ⏳ مستني منك.</p>' +
+      lessonList(state.grade) +
+      examsBlock() +
+      '<div class="section-head"><h2>لسه محتاجة منك</h2></div>' +
+      '<div class="card card-tight">' + pending + '</div>' +
+      '<div class="notice">' + (state.grade === 'g1'
+        ? '<b>نسخة تجريبية:</b> الأسئلة والامتحانات اللي عليها ✓ من ملفاتك المعتمدة. المذكرات المصممة والشرح والخرائط والفيديوهات لسه مستنية ملفاتها، وكل قسم مكتوب فيه بالتفصيل إيه المطلوب منك.'
+        : '<b>تانية ثانوي:</b> الإجابة الصح لكل سؤال اختيار من كتاب الوزارة نفسه، ومعاها نص الصفحة ورقمها. لو الكتاب مش بيغطي السؤال بيتقال عليه صريح بدل التخمين. المقالي لسه بيتجهز.') + '</div>' +
+      footer();
+  }
+
+  function footer() {
+    return '<div class="foot">تعلم التاريخ الوطني ببساطة · أ/ عمرو أحمد صقر<br>واتساب ' + PHONE + '</div>';
+  }
+
+  function viewLessons() {
+    setActiveTab('notes');
+    var G = GRADES[state.grade];
+    var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>الدروس</h1>' +
+      '<p class="meta">كل درس صفحة واحدة فيها مذكرته وأسئلته وامتحانه وفيديوهاته</p></div>' +
+      '<p class="legend">✓ جاهز · ⏳ مستني منك</p>';
+    var body = '';
+    if (state.grade === 'g2') {
+      body = g2Units().map(function (u) {
+        var rows = (u.lessons || []).map(function (l) {
+          return lessonCardHtml('g2', g2Lessons().indexOf(l));
+        }).join('');
+        return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + rows;
+      }).join('');
+    } else {
+      body = lessonList('g1');
+    }
+    return head + body +
+      '<div class="notice">الأسئلة من ملفاتك المعتمدة. المذكرة المصممة والشرح والخرائط والفيديوهات هتتحوّل لصفحات جوه الدرس لما تبعت ملفاتها.</div>' +
+      footer();
+  }
+
+  function goIcon() {
+    return '<span class="row-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  }
+
+  function partIcon(kind) {
+    var paths = {
+      memo: '<path d="M6 4.5h8.5L19 9v10.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 12h7M8.5 15.5h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      q: '<circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.7 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.7" r="1.05" fill="currentColor"/>',
+      exam: '<path d="M6 3.5h9l3.5 3.5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 13.5 2.2 2.2 4.3-4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+      video: '<rect x="3" y="6" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 10 5-2.5v9L16 14z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
+    };
+    return '<span class="part-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + (paths[kind] || '') + '</svg></span>';
+  }
+
+  function viewLesson(grade, idx) {
+    setActiveTab('notes');
+    idx = parseInt(idx, 10);
+    var G = GRADES[grade] || GRADES.g1;
+    var lesson = grade === 'g1' ? g1Lessons()[idx] : g2Lessons()[idx];
+    if (!lesson) return viewHome();
+    var p = lessonParts(grade, idx);
+
+    var title = grade === 'g1' ? cleanLessonTitle(lesson.title) : (lesson.title || lesson.label);
+    var eyebrow = grade === 'g1' ? G.name : (lesson.label || G.name);
+
+    var qHtml = lesson.mcq.map(function (q, i) {
+      var opts = q.options.map(function (o, oi) {
+        var cls = (q.correct === oi) ? ' class="ok"' : '';
+        return '<li' + cls + '>' + LETTERS[oi] + ') ' + esc(o) + '</li>';
+      }).join('');
+      return '<details class="q"><summary><span class="qn">' + (i + 1) + '</span><span>' + esc(q.text) + '</span></summary>' +
+        '<ul class="opts">' + opts + '</ul>' +
+        (q.correct != null
+          ? '<div class="qsrc">الإجابة الصحيحة: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) +
+            (q.page ? ' · كتاب الوزارة ص.' + esc(q.page) : (q.source ? ' · ' + esc(q.source) : '')) + '</div>'
+          : '<div class="qsrc">الإجابة غير مضمنة في ملف البنك</div>') +
+        '</details>';
+    }).join('');
+
+    var ansSet = (window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null;
+    var essays = lesson.essay.map(function (q, qi) {
+      var a = ansSet ? ansSet[String(qi)] : null;
+      if (!a) return '<li><b>' + q.n + '.</b> ' + esc(q.text) + '</li>';
+      var head = '<div class="essay-q"><b>' + q.n + '.</b> ' + esc(q.text) + '</div>';
+      return '<li class="essay">' + head +
+        '<textarea class="essay-box" rows="4" placeholder="اكتب إجابتك هنا (اختياري — مش بيتصحح)"></textarea>' +
+        '<button class="btn btn-line essay-reveal" type="button" data-act="essay-reveal">اعرض الإجابة النموذجية</button>' +
+        '<div class="essay-answer" hidden>' +
+          '<div class="ea-head">الإجابة النموذجية</div>' +
+          '<p class="ea-body">' + esc(a.a) + '</p>' +
+          '<div class="ea-src">من كتاب الوزارة — ص. ' + a.p.join(' / ') + '</div>' +
+        '</div>' +
+      '</li>';
+    }).join('');
+
+    var topics = (lesson.topics || []).map(function (t) { return '<span class="chip">' + esc(t) + '</span>'; }).join('');
+
+    var examPart = p.exam
+      ? '<a class="part cta" href="#/quiz/' + grade + '/lesson/' + idx + '">' + partIcon('exam') +
+          '<b>الامتحان الإلكتروني</b><small>' + p.mcq + ' سؤال اختيار بتصحيح فوري ونتيجة في الآخر</small>' +
+          '<span class="pchip ok">ابدأ الامتحان ✓</span></a>'
+      : '<div class="part wait">' + partIcon('exam') +
+          '<b>الامتحان الإلكتروني</b><small>مستني إجابات الأسئلة عشان الطالب يمتحن ويتصحح لوحده</small>' +
+          '<span class="pchip wait">⏳</span></div>';
+
+    var parts = '<div class="parts">' +
+      '<div class="part wait">' + partIcon('memo') +
+        '<b>المذكرة والشرح</b><small>مستنية ملف مذكرة الدرس (Word أو PDF) يتحوّل لصفحات جوه التطبيق</small>' +
+        '<span class="pchip wait">⏳</span></div>' +
+      '<div class="part ok">' + partIcon('q') +
+        '<b>الأسئلة</b><small>' + p.mcq + ' اختيار من متعدد · ' + p.essay + ' مقالي — تحت في نفس الصفحة</small>' +
+        '<span class="pchip ok">جاهزة ✓</span></div>' +
+      examPart +
+      '<div class="part wait">' + partIcon('video') +
+        '<b>فيديوهات الشرح</b><small>مستنية لينك فيديو الدرس (يوتيوب / تليجرام) أو ملف الفيديو</small>' +
+        '<span class="pchip wait">⏳</span></div>' +
+      '</div>';
+
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="page-head">' +
+        '<p class="eyebrow">' + esc(eyebrow) + '</p>' +
+        '<h1>' + esc(title) + '</h1>' +
+        '<p class="meta">' + p.mcq + ' سؤال اختيار من متعدد · ' + p.essay + ' سؤال مقالي</p>' +
+        (topics ? '<div class="chips">' + topics + '</div>' : '') +
+      '</div>' +
+      '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">4 حاجات</span></div>' +
+      parts +
+      '<div class="section-head"><h2>أسئلة الاختيار من متعدد</h2><span class="link">' + p.mcq + '</span></div>' +
+      qHtml +
+      (essays ? '<div class="section-head"><h2>الأسئلة المقالية</h2><span class="link">' + p.essay + '</span></div><ul class="essays">' + essays + '</ul>' : '') +
+      '<a class="btn btn-line" style="width:100%;margin-top:14px" href="' + WA_LESSON + '" target="_blank" rel="noopener">ابعت ملفات الدرس على واتساب</a>' +
+      footer();
+  }
+
+  function backIcon() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function viewExamEssays(grade, idx) {
+    setActiveTab('exams');
+    var src = grade === 'g1' ? g1Exams()[idx] : g2Lessons()[idx];
+    if (!src) return viewExams();
+    var ansSet = (window.ESSAY_EXAM_ANSWERS && window.ESSAY_EXAM_ANSWERS[grade + ':' + idx]) || null;
+    var items = (src.essay || []).map(function (q, qi) {
+      var a = ansSet ? ansSet[String(qi)] : null;
+      if (!a) return '<li><b>' + q.n + '.</b> ' + esc(q.text) + '</li>';
+      return '<li class="essay">' +
+        '<div class="essay-q"><b>' + q.n + '.</b> ' + esc(q.text) + '</div>' +
+        '<textarea class="essay-box" rows="5" placeholder="اكتب إجابتك هنا (اختياري — مش بيتصحح)"></textarea>' +
+        '<button class="btn btn-line essay-reveal" type="button" data-act="essay-reveal">اعرض الإجابة النموذجية</button>' +
+        '<div class="essay-answer" hidden>' +
+          '<div class="ea-head">الإجابة النموذجية</div>' +
+          '<p class="ea-body">' + esc(a.a) + '</p>' +
+          '<div class="ea-src">من كتاب الوزارة — ص. ' + a.p.join(' / ') + '</div>' +
+        '</div></li>';
+    }).join('');
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="page-head"><p class="eyebrow">' + esc(src.title || '') + '</p><h1>الأسئلة المقالية</h1>' +
+      '<p class="meta">' + (src.essay || []).length + ' سؤال مقالي — الإجابة النموذجية من كتاب الوزارة بأرقام الصفحات</p></div>' +
+      '<ul class="essays">' + items + '</ul>' + footer();
+  }
+
+  function viewExams() {
+    setActiveTab('exams');
+    var G = GRADES[state.grade];
+    var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>الامتحانات الإلكترونية</h1>' +
+      '<p class="meta">تصحيح فوري بعد كل سؤال، ونتيجة في الآخر</p></div>';
+
+    if (state.grade !== 'g1') {
+      var g2l = g2Lessons();
+      var rows2 = g2l.map(function (l, i) {
+        var ready = (l.mcq || []).some(function (q) { return q.correct != null; });
+        return '<a class="row" href="' + (ready ? '#/quiz/g2/lesson/' + i : '#/lesson/g2/' + i) + '">' +
+          '<div class="row-num">' + (i + 1) + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(l.title || l.label) + '</div>' +
+          '<div class="row-sub">' + (l.mcq || []).length + ' سؤال اختيار' + (ready ? ' · بتصحيح فوري' : '') + '</div></div>' + goIcon() + '</a>';
+      }).join('');
+      return head +
+        '<div class="notice"><b>إجابات «' + esc(G.short) + '» من كتاب الوزارة نفسه.</b><br>كل إجابة معاها نص الصفحة ورقمها، والسؤال اللي الكتاب مش بيغطيه بيتقال عليه صريح بدل التخمين.</div>' +
+        '<div class="section-head"><h2>امتحانات الدروس</h2><span class="link">' + g2l.length + '</span></div>' +
+        '<div class="card card-tight">' + rows2 + '</div>' +
+        '<a class="btn btn-line" style="width:100%;margin-top:14px" href="#/bank">افتح بنك الأسئلة كامل</a>' + footer();
+    }
+
+    var lessonRows = g1Lessons().map(function (l, i) {
+      return '<a class="row" href="#/quiz/g1/lesson/' + i + '">' +
+        '<div class="row-num">' + (i + 1) + '</div>' +
+        '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(l.title)) + '</div>' +
+        '<div class="row-sub">' + l.mcq.length + ' سؤال اختيار · بتصحيح فوري</div></div>' + goIcon() + '</a>';
+    }).join('');
+
+    var examRows = g1Exams().map(function (e, i) {
+      return '<a class="row" href="#/quiz/g1/exam/' + i + '">' +
+        '<div class="row-num">' + (i + 1) + '</div>' +
+        '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
+        '<div class="row-sub">' + e.mcq.length + ' اختيار · ' + e.essay.length + ' مقالي</div></div>' + goIcon() + '</a>' +
+        ((e.essay || []).length
+          ? '<a class="row" href="#/essayexam/g1/' + i + '" style="margin-top:-6px">' +
+              '<div class="row-num" style="background:#B8862B">✎</div>' +
+              '<div class="row-main"><div class="row-title">الأسئلة المقالية — ' + esc(e.title) + '</div>' +
+              '<div class="row-sub">' + e.essay.length + ' سؤال بالإجابة النموذجية</div></div>' + goIcon() + '</a>'
+          : '');
+    }).join('');
+
+    return head +
+      '<div class="notice">الأسئلة والإجابات من مذكرتك «الدروس والامتحانات الشاملة — الصف الأول الثانوي». الدرجة بتظهر بعد آخر سؤال، ومعاها مراجعة للأسئلة اللي غلطت فيها.</div>' +
+      '<div class="section-head"><h2>امتحانات الدروس</h2><span class="link">' + g1Lessons().length + '</span></div>' +
+      '<div class="card card-tight">' + lessonRows + '</div>' +
+      '<div class="section-head"><h2>الامتحانات الشاملة</h2><span class="link">' + g1Exams().length + '</span></div>' +
+      '<div class="card card-tight">' + examRows + '</div>' + footer();
+  }
+
+  function viewBank() {
+    setActiveTab('bank');
+    var G = GRADES[state.grade];
+    var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>بنك الأسئلة</h1>' +
+      '<p class="meta">اضغط على أي درس تشوف أسئلته</p></div>';
+
+    if (state.grade === 'g1') {
+      var rows = g1Lessons().map(function (l, i) {
+        return '<a class="row" href="#/lesson/g1/' + i + '">' +
+          '<div class="row-num">' + (i + 1) + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(l.title)) + '</div>' +
+          '<div class="row-sub">' + l.mcq.length + ' اختيار (بالإجابة) · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
+      }).join('');
+      var examRows = g1Exams().map(function (e, i) {
+        return '<a class="row" href="#/quiz/g1/exam/' + i + '">' +
+          '<div class="row-num">' + (i + 1) + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
+          '<div class="row-sub">' + e.mcq.length + ' اختيار · ' + e.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
+      }).join('');
+      return head + '<div class="card card-tight">' + rows + '</div>' +
+        '<div class="section-head"><h2>أسئلة الامتحانات الشاملة</h2><span class="link">' + g1Exams().length + '</span></div>' +
+        '<div class="card card-tight">' + examRows + '</div>' + footer();
+    }
+
+    var unitsHtml = g2Units().map(function (u) {
+      var rows = (u.lessons || []).map(function (l) {
+        var idx = g2Lessons().indexOf(l);
+        return '<a class="row" href="#/lesson/g2/' + idx + '">' +
+          '<div class="row-num">' + (idx + 1) + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(l.title || l.label) + '</div>' +
+          '<div class="row-sub">' + l.mcq.length + ' اختيار · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
+      }).join('');
+      return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div><div class="card card-tight">' + rows + '</div>';
+    }).join('');
+
+    return head + unitsHtml + footer();
+  }
+
+  function viewSoon(key) {
+    setActiveTab('home');
+    var map = {
+      explain: {
+        title: 'الشرح والتفصيل',
+        lead: 'هنا هيبقى شرح كل درس بالتفصيل، مقسّم عناصر زي ما اتعمل في مذكراتك.',
+        will: ['شرح كل درس مقسّم لعناصر رئيسية وفرعية', 'جداول مقارنة وأسباب ونتائج', 'بطاقات حفظ للمعلومات الكبيرة', 'صور تاريخية مع كل درس'],
+        need: ['ملفات الشرح لكل درس (Word أو PDF)، أو المذكرة كاملة', 'ترتيب الدروس اللي تحب يظهر بيه', 'أي صور أو وثائق عايزها جوه الدرس'],
+        wa: 'https://wa.me/201200964098?text=%D8%A3%D8%B3%D8%AA%D8%A7%D8%B0+%D8%B9%D9%85%D8%B1%D9%88%D8%8C+%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%A8%D8%B9%D8%AA%D9%84%D9%83+%D9%85%D9%84%D9%81%D8%A7%D8%AA+%D8%A7%D9%84%D8%B4%D8%B1%D8%AD+%D8%B9%D8%B4%D8%A7%D9%86+%D8%AA%D8%AA%D8%AD%D8%B7+%D9%81%D9%8A+%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82.'
+      },
+      maps: {
+        title: 'الصور والخرائط الذهنية',
+        lead: 'الخرائط الذهنية والصور اللي بتساعد الطالب يحفظ بسرعة.',
+        will: ['خريطة ذهنية لكل درس', 'خطوط زمنية للأحداث', 'خرائط تاريخية (مصر والعالم)', 'بطاقات مراجعة قبل الامتحان'],
+        need: ['صور الخرائط الذهنية اللي عملتها، أو ملفاتها', 'أو قوللي الدروس اللي عايز لها خرائط وأنا أعملها', 'الخرائط الجغرافية اللي تحب تظهر في الدرس'],
+        wa: 'https://wa.me/201200964098?text=%D8%A3%D8%B3%D8%AA%D8%A7%D8%B0+%D8%B9%D9%85%D8%B1%D9%88%D8%8C+%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%A8%D8%B9%D8%AA%D9%84%D9%83+%D8%B5%D9%88%D8%B1+%D8%A7%D9%84%D8%AE%D8%B1%D8%A7%D8%A6%D8%B7+%D8%A7%D9%84%D8%B0%D9%87%D9%86%D9%8A%D8%A9+%D8%B9%D8%B4%D8%A7%D9%86+%D8%AA%D8%AA%D8%AD%D8%B7+%D9%81%D9%8A+%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82.'
+      },
+      videos: {
+        title: 'فيديوهات الشرح',
+        lead: 'فيديوهات شرح لكل درس تفتح من جوه التطبيق.',
+        will: ['فيديو لكل درس', 'مراجعات نهائية قصيرة', 'حل نماذج امتحانات على الفيديو'],
+        need: ['لينكات الفيديوهات (يوتيوب / تليجرام / فيسبوك)', 'أو ملفات الفيديو نفسها', 'لو الفيديوهات لسه، قوللي نبدأ بأنهي درس'],
+        wa: 'https://wa.me/201200964098?text=%D8%A3%D8%B3%D8%AA%D8%A7%D8%B0+%D8%B9%D9%85%D8%B1%D9%88%D8%8C+%D8%AF%D9%8A+%D9%84%D9%8A%D9%86%D9%83%D8%A7%D8%AA+%D9%81%D9%8A%D8%AF%D9%8A%D9%88%D9%87%D8%A7%D8%AA+%D8%A7%D9%84%D8%B4%D8%B1%D8%AD+%D8%B9%D8%B4%D8%A7%D9%86+%D8%AA%D8%AA%D8%AD%D8%B7+%D9%81%D9%8A+%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82.'
+      }
+    };
+    var m = map[key] || map.explain;
+    function list(arr) {
+      return arr.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    }
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="page-head"><p class="eyebrow">قيد التجهيز</p><h1>' + esc(m.title) + '</h1>' +
+      '<p class="meta">' + esc(m.lead) + '</p></div>' +
+      '<div class="section-head"><h2>هيتحط هنا</h2></div>' +
+      '<div class="card"><ul class="essays" style="margin-top:0">' + list(m.will) + '</ul></div>' +
+      '<div class="section-head"><h2>اللي محتاجه منك</h2></div>' +
+      '<div class="card"><ul class="essays" style="margin-top:0">' + list(m.need) + '</ul></div>' +
+      '<a class="btn btn-purple" style="width:100%" href="' + m.wa + '" target="_blank" rel="noopener">ابعت الملفات على واتساب</a>' +
+      '<div class="notice">لما الملفات توصل، القسم بيتحوّل من «قيد التجهيز» لـ«جاهز» بنفس شكل التطبيق. مفيش حاجة هتتحط من غير ما تشوفها وتعتمدها الأول.</div>' +
+      footer();
+  }
+
+  function viewAbout() {
+    setActiveTab('about');
+    var st = stats(state.grade);
+    return '<div class="card about-hero">' +
+        '<img src="assets/logo.png" alt="شعار أ/ عمرو أحمد صقر">' +
+        '<h1>أ/ عمرو أحمد صقر</h1>' +
+        '<p>مدرس التاريخ الوطني · تعلم التاريخ الوطني ببساطة</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="kv"><span>التطبيق</span><b>تعلم التاريخ الوطني ببساطة</b></div>' +
+        '<div class="kv"><span>الصفوف</span><b>أولى ثانوي · تانية ثانوي بكالوريا</b></div>' +
+        '<div class="kv"><span>واتساب</span><b>' + PHONE + '</b></div>' +
+        '<div class="kv"><span>الأسئلة الجاهزة</span><b>' + st.mcq + ' سؤال اختيار</b></div>' +
+        '<div class="kv"><span>الإصدار</span><b>نسخة تجريبية ' + esc(CFG.version || '0.2') + '</b></div>' +
+      '</div>' +
+      '<a class="btn btn-purple" style="width:100%" href="' + WA + '" target="_blank" rel="noopener">كلمني على واتساب</a>' +
+      (gateOn() ? '<button class="btn btn-line" style="width:100%" data-act="gate-lock">اقفل التطبيق (لو الموبايل مش بتاعك)</button>' : '') +
+      '<div class="notice">التطبيق ده خاص بأ/ عمرو أحمد صقر وطلابه. المحتوى اللي فيه من ملفاته المعتمدة، والأقسام الفاضية مكتوب فيها هيتحط إيه.</div>' +
+      footer();
+  }
+
+  /* ---------------- quiz ---------------- */
+  function startQuiz(grade, type, idx) {
+    idx = parseInt(idx, 10);
+    var src = grade === 'g1' ? (type === 'exam' ? g1Exams()[idx] : g1Lessons()[idx]) : g2Lessons()[idx];
+    if (!src) return null;
+    var qs = (src.mcq || []).map(function (q, i) {
+      var c = {};
+      for (var k in q) { if (Object.prototype.hasOwnProperty.call(q, k)) c[k] = q[k]; }
+      c.n = i + 1;
+      return c;
+    }).filter(function (q) { return q.correct != null; });
+    if (!qs.length) return null;
+    var title = grade === 'g1' ? (type === 'exam' ? src.title : cleanLessonTitle(src.title)) : (src.title || src.label);
+    return { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false };
+  }
+
+  function explainFor(q) {
+    if (!quiz) return null;
+    var E = window.APP_EXPLAIN || {};
+    return E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (q.n || 0)] || null;
+  }
+
+  function explainHtml(ex, q) {
+    var wrong = '';
+    if (ex.wrong) {
+      Object.keys(ex.wrong).forEach(function (k) {
+        var oi = parseInt(k, 10);
+        wrong += '<div class="ex-line"><b>وليه «' + LETTERS[oi] + ') ' + esc(q.options[oi]) + '» مش صح:</b> ' + esc(ex.wrong[k]) + '</div>';
+      });
+    }
+    if (ex.nocover) {
+      return '<div class="explain"><div class="ex-head">التعليل</div>' +
+        '<div class="ex-line ex-muted">' + esc(ex.msg) + '</div></div>';
+    }
+    return '<div class="explain">' +
+      '<div class="ex-head">التعليل</div>' +
+      '<blockquote class="ex-quote">«' + esc(ex.quote) + '»</blockquote>' +
+      '<div class="ex-src">منقول من: ' + esc(ex.src) + '</div>' +
+      (ex.bridge ? '<div class="ex-line"><b>ليه الإجابة دي صح:</b> ' + esc(ex.bridge) + '</div>' : '') +
+      wrong +
+      (ex.absent ? '<div class="ex-line ex-muted">' + esc(ex.absent) + '</div>' : '') +
+      '</div>';
+  }
+
+  function viewQuiz() {
+    setActiveTab('exams');
+    if (!quiz) return viewHome();
+    var total = quiz.questions.length;
+
+    if (quiz.done) {
+      var correct = quiz.answers.filter(function (a, i) { return a === quiz.questions[i].correct; }).length;
+      var pct = Math.round((correct / total) * 100);
+      var msg = pct >= 85 ? 'ممتاز يا بطل. كده انت جاهز.' : pct >= 60 ? 'كويس، بس محتاج مراجعة للأسئلة اللي غلطت فيها.' : 'راجع الدرس تاني وجرب تاني. الفرق بيبان في المراجعة.';
+      var wrong = quiz.answers.map(function (a, i) {
+        var q = quiz.questions[i];
+        if (a === q.correct) return '';
+        return '<div class="item">' + esc(q.text) + '<br><b>الصح: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) + '</b>' +
+          '<br><span style="color:var(--red)">اخترت: ' + LETTERS[a] + ') ' + esc(q.options[a]) + '</span></div>';
+      }).join('');
+
+      return '<div class="card result">' +
+        '<div class="score">' + correct + '<small>/' + total + '</small></div>' +
+        '<div class="pct">' + pct + '%</div>' +
+        '<div class="msg">' + esc(msg) + '</div>' +
+        '</div>' +
+        (wrong ? '<div class="review"><h3>راجع الأسئلة دي</h3>' + wrong + '</div>' : '') +
+        '<div style="display:flex;gap:9px;margin-top:14px">' +
+          '<button class="btn" style="flex:1" data-act="quiz-restart">أعد الامتحان</button>' +
+          '<a class="btn btn-line" style="flex:1" href="#/exams">رجوع</a>' +
+        '</div>' + footer();
+    }
+
+    var q = quiz.questions[quiz.i];
+    var answered = quiz.answers.length > quiz.i;
+    var chosen = answered ? quiz.answers[quiz.i] : -1;
+    var answersHtml = q.options.map(function (o, oi) {
+      var cls = 'answer';
+      if (answered) {
+        if (oi === q.correct) cls += ' correct';
+        else if (oi === chosen) cls += ' wrong';
+      }
+      return '<button class="' + cls + '" ' + (answered ? 'disabled' : '') + ' data-act="quiz-answer" data-i="' + oi + '">' +
+        '<span class="letter">' + LETTERS[oi] + '</span><span>' + esc(o) + '</span></button>';
+    }).join('');
+
+    var fb = '';
+    if (answered) {
+      fb = chosen === q.correct
+        ? '<div class="feedback good">إجابة صح</div>'
+        : '<div class="feedback bad">الإجابة الصح: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) + '</div>';
+    }
+
+    var last = quiz.i === total - 1;
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="quiz-top"><span>' + esc(quiz.title) + '</span><span>سؤال ' + (quiz.i + 1) + ' من ' + total + '</span></div>' +
+      '<div class="progress"><i style="width:' + Math.round(((quiz.i + (answered ? 1 : 0)) / total) * 100) + '%"></i></div>' +
+      '<div class="qcard">' +
+        '<p class="qtext">' + esc(q.text) + '</p>' +
+        (q.page ? '<div class="qsrc">كتاب الوزارة ص.' + esc(q.page) + '</div>' : (q.source ? '<div class="qsrc">المصدر: ' + esc(q.source) + '</div>' : '')) +
+        '<div class="answers">' + answersHtml + '</div>' +
+        fb +
+        (answered && explainFor(q) ? explainHtml(explainFor(q), q) : '') +
+      '</div>' +
+      (answered ? '<button class="btn" style="width:100%" data-act="quiz-next">' + (last ? 'شوف النتيجة' : 'السؤال التالي') + '</button>' : '') +
+      footer();
+  }
+
+  /* ---------------- student code gate ---------------- */
+  function viewGate(msg) {
+    return '<div class="card about-hero" style="margin-top:28px">' +
+        '<img src="assets/logo.png" alt="شعار أ/ عمرو أحمد صقر">' +
+        '<h1>تعلم التاريخ الوطني ببساطة</h1>' +
+        '<p>اكتب كود الطالب اللي واخده من أ/ عمرو أحمد صقر</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<label class="gate-label" for="gateInput">كود الطالب</label>' +
+        '<input id="gateInput" class="gate-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="مثال: HIST-2026">' +
+        '<button class="btn btn-purple" style="width:100%;margin-top:10px" data-act="gate-submit">دخول</button>' +
+        '<div class="gate-msg">' + esc(msg || '') + '</div>' +
+      '</div>' +
+      '<div class="notice">التطبيق ده لطلاب أ/ عمرو أحمد صقر. لو الكود مش معاك، كلمه على واتساب ' + PHONE + '.</div>' +
+      footer();
+  }
+
+  function submitGate() {
+    var input = document.getElementById('gateInput');
+    if (!input) return;
+    var code = input.value.trim();
+    if (!code) { gateMsg = 'اكتب الكود الأول.'; render(); return; }
+    sha256hex(code + (GATE.salt || '')).then(function (h) {
+      if (h === GATE.hash) {
+        try { localStorage.setItem('ta3lom:unlocked', h); } catch (e) {}
+        gateMsg = '';
+        render();
+      } else {
+        gateMsg = 'الكود مش صح. راجعه أو كلم أ/ عمرو.';
+        render();
+      }
+    }).catch(function () {
+      gateMsg = 'المتصفح مش بيدعم التحقق. افتح التطبيق من رابط https أو كلم أ/ عمرو.';
+      render();
+    });
+  }
+
+  /* ---------------- router ---------------- */
+  function render() {
+    if (gateOn() && !isUnlocked()) {
+      app.innerHTML = viewGate(gateMsg);
+      setActiveTab('');
+      var tb = document.getElementById('tabbar');
+      if (tb) tb.style.display = 'none';
+      return;
+    }
+    var tb2 = document.getElementById('tabbar');
+    if (tb2) tb2.style.display = 'flex';
+    var raw = location.hash.replace(/^#\/?/, '');
+    var p = raw.split('/').filter(Boolean);
+    var html;
+    var view = p[0] || 'home';
+    /* لو الرابط نفسه بيقول الصف (درس أو امتحان)، لازم الشريحة فوق تتطابق مع المحتوى */
+    if ((view === 'lesson' || view === 'quiz') && (p[1] === 'g1' || p[1] === 'g2') && p[1] !== state.grade) {
+      setGrade(p[1]);
+    }
+
+    if (view === 'lesson' && p[1]) {
+      html = viewLesson(p[1], p[2]);
+    } else if (view === 'quiz' && p[1]) {
+      if (!quiz || quiz.grade !== p[1] || quiz.type !== p[2] || String(quiz.idx) !== String(p[3])) {
+        quiz = startQuiz(p[1], p[2], p[3]);
+      }
+      html = viewQuiz();
+    } else if (view === 'notes') {
+      html = viewLessons();
+    } else if (view === 'essayexam' && p[1]) {
+      if ((p[1] === 'g1' || p[1] === 'g2') && p[1] !== state.grade) setGrade(p[1]);
+      html = viewExamEssays(p[1], p[2]);
+    } else if (view === 'exams') {
+      html = viewExams();
+    } else if (view === 'bank') {
+      html = viewBank();
+    } else if (view === 'about') {
+      html = viewAbout();
+    } else if (view === 'soon') {
+      html = viewSoon(p[1]);
+    } else {
+      html = viewHome();
+    }
+    app.innerHTML = html;
+    if (!p.length) setActiveTab('home');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function setGrade(g) {
+    state.grade = g;
+    save('ta3lom:grade', g);
+    gradeLabel.textContent = GRADES[g].short;
+  }
+
+  gradeBtn.addEventListener('click', function () {
+    setGrade(state.grade === 'g1' ? 'g2' : 'g1');
+    quiz = null;
+    location.hash = '#/home';
+    render();
+  });
+
+  app.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var act = btn.dataset.act;
+    if (act === 'back') { history.length > 1 ? history.back() : (location.hash = '#/home'); return; }
+    if (act === 'gate-submit') { submitGate(); return; }
+    if (act === 'gate-lock') { try { localStorage.removeItem('ta3lom:unlocked'); } catch (e) {} render(); return; }
+    if (act === 'essay-reveal') {
+      var li = btn.closest('.essay');
+      if (!li) return;
+      var box = li.querySelector('.essay-answer');
+      if (!box) return;
+      var show = box.hasAttribute('hidden');
+      if (show) { box.removeAttribute('hidden'); btn.textContent = 'اخفِ الإجابة النموذجية'; }
+      else { box.setAttribute('hidden', ''); btn.textContent = 'اعرض الإجابة النموذجية'; }
+      return;
+    }
+    if (!quiz) return;
+    if (act === 'quiz-answer') {
+      if (quiz.answers.length > quiz.i) return;
+      var pick = parseInt(btn.dataset.i, 10);
+      quiz.answers[quiz.i] = pick;
+      render();
+      return;
+    }
+    if (act === 'quiz-next') {
+      if (quiz.i < quiz.questions.length - 1) { quiz.i++; render(); return; }
+      quiz.done = true;
+      var correct = quiz.answers.filter(function (a, i) { return a === quiz.questions[i].correct; }).length;
+      var d = new Date();
+      save('ta3lom:last', {
+        grade: quiz.grade, type: quiz.type, idx: quiz.idx, title: quiz.title,
+        score: correct, total: quiz.questions.length,
+        when: 'آخر محاولة: ' + d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+      });
+      render();
+      return;
+    }
+    if (act === 'quiz-restart') {
+      quiz = startQuiz(quiz.grade, quiz.type, quiz.idx);
+      render();
+    }
+  });
+
+  window.addEventListener('hashchange', render);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    if (document.activeElement && document.activeElement.id === 'gateInput') {
+      e.preventDefault();
+      submitGate();
+    }
+  });
+
+  setGrade(state.grade);
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
