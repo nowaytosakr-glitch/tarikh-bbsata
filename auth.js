@@ -30,6 +30,12 @@
       '#authGate button:disabled{opacity:.6}',
       '#authGate .err{color:#ffb4b4;font-size:13px;margin-top:10px;min-height:18px}',
       '#authGate .foot{margin-top:20px;font-size:12px;color:rgba(255,255,255,.55)}',
+      '#authGate .owner{margin-top:16px;font-size:12.5px;color:rgba(255,255,255,.6)}',
+      '#authGate .owner a{color:#E7C77A;text-decoration:underline;cursor:pointer}',
+      '#authGate .obox{display:none;width:100%;max-width:360px;margin-top:12px;background:rgba(255,255,255,.07);',
+      'border:1px solid rgba(226,190,110,.35);border-radius:16px;padding:14px}',
+      '#authGate .obox.on{display:block}',
+      '#authGate .obox input{letter-spacing:0;direction:ltr;font-size:15px}',
       'html.auth-locked body{overflow:hidden}'
     ].join('');
     document.head.appendChild(st);
@@ -55,6 +61,9 @@
       '<p>اكتب كود الدخول اللي بعتهولك أ/ عمرو أحمد صقر</p>' +
       '<div class="box"><input id="authCode" type="text" inputmode="text" autocomplete="one-time-code" placeholder="XXXX-XXXX" maxlength="12">' +
       '<button id="authGo" type="button">دخول</button><div class="err" id="authErr"></div></div>' +
+      '<div class="obox" id="ownerBox"><input id="ownerKey" type="password" placeholder="مفتاح الإدارة" style="letter-spacing:0">' +
+      '<button id="ownerGo" type="button">دخول المالك</button><div class="err" id="ownerErr"></div></div>' +
+      '<div class="owner"><a id="ownerLink" role="button" tabindex="0">أنا المالك</a></div>' +
       '<div class="foot">واتساب: 01200964098</div>';
     document.body.appendChild(g);
     var input = g.querySelector('#authCode'), btn = g.querySelector('#authGo'), err = g.querySelector('#authErr');
@@ -74,12 +83,34 @@
     }
     btn.addEventListener('click', go);
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+
+    var oLink = g.querySelector('#ownerLink'), oBox = g.querySelector('#ownerBox');
+    var oKey = g.querySelector('#ownerKey'), oGo = g.querySelector('#ownerGo'), oErr = g.querySelector('#ownerErr');
+    oLink.addEventListener('click', function (e) { e.preventDefault(); oBox.classList.toggle('on'); if (oBox.classList.contains('on')) oKey.focus(); });
+    function ownerGo() {
+      var k = (oKey.value || '').trim();
+      if (!k) { oErr.textContent = 'اكتب مفتاح الإدارة'; return; }
+      oGo.disabled = true; oErr.textContent = 'بيتحقق…';
+      apiFetch('/owner', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: k }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.ok) { save({ token: d.token, name: 'المالك', owner: true, at: Date.now() }); location.reload(); }
+          else { oGo.disabled = false; oErr.textContent = 'المفتاح مش صح'; }
+        })
+        .catch(function () { oGo.disabled = false; oErr.textContent = 'مش قادر أوصل للسيرفر — جرّب تاني'; });
+    }
+    oGo.addEventListener('click', ownerGo);
+    oKey.addEventListener('keydown', function (e) { if (e.key === 'Enter') ownerGo(); });
   }
   var s = read();
   if (!s || !s.token) { gate(); return; }
-  lockApp(false); showName(s.name);
+  lockApp(false);
+  if (!s.owner) showName(s.name);
   apiFetch('/verify?t=' + encodeURIComponent(s.token))
     .then(function (r) { return r.json(); })
-    .then(function (d) { if (!d || !d.ok) { clear(); gate('الكود بتاعك اتوقف — كلّم أ/ عمرو أحمد صقر'); } else { showName(d.name); } })
+    .then(function (d) {
+      if (!d || !d.ok) { clear(); gate(s.owner ? 'مفتاح الإدارة اتغير — ادخل تاني' : 'الكود بتاعك اتوقف — كلّم أ/ عمرو أحمد صقر'); }
+      else if (!d.owner) { showName(d.name); }
+    })
     .catch(function () {});
 })();
