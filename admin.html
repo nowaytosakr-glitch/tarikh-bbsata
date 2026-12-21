@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة إدارة الطلبة — التاريخ الوطني</title>
+<style>
+:root{--p:#3B1350;--g:#B8862B;--cream:#FAF6EE}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);font-family:"Cairo","Segoe UI",sans-serif;color:#2a1140}
+header{background:var(--p);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+header img{height:34px}
+header h1{font-size:17px;margin:0;font-weight:800}
+header span{font-size:12px;color:#E7C77A;display:block}
+main{max-width:760px;margin:0 auto;padding:18px}
+.card{background:#fff;border:1px solid #e8dfcd;border-radius:14px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+input{width:100%;padding:12px 14px;border:1px solid #d9cdb6;border-radius:10px;font:600 15px/1.2 "Cairo",sans-serif;background:#fff}
+button{cursor:pointer;border:0;border-radius:10px;font:800 14px/1 "Cairo",sans-serif;padding:12px 16px}
+.primary{background:var(--g);color:#2a1140;width:100%;margin-top:10px}
+.ghost{background:#f1e9db;color:#3B1350}
+.danger{background:#f7dcdc;color:#8a1c1c}
+.mini{padding:8px 10px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 6px;text-align:right;border-bottom:1px solid #eee3d1}
+th{color:#6b5a7a;font-size:12px}
+code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monospace;direction:ltr;display:inline-block}
+.ok{color:#1c6b3a}.off{color:#8a1c1c}
+.hint{font-size:12px;color:#6b5a7a;line-height:1.7}
+.hidden{display:none}
+.newcode{margin-top:12px;background:#eef8f1;border:1px solid #bfe3cb;border-radius:12px;padding:12px}
+.newcode b{display:block;font-size:13px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<header>
+  <img src="assets/logo.png" alt="">
+  <div><h1>لوحة إدارة الطلبة</h1><span>تعلم التاريخ الوطني ببساطة — أ/ عمرو أحمد صقر</span></div>
+</header>
+<main>
+  <div class="card" id="loginCard">
+    <label for="adminKey">مفتاح الإدارة</label>
+    <input id="adminKey" type="password" placeholder="اكتب المفتاح الخاص بك">
+    <button class="primary" id="saveKey">دخول</button>
+    <p class="hint">المفتاح ده خاص بيك انت بس. متبعتوش لحد.</p>
+  </div>
+  <div id="panel" class="hidden">
+    <div class="card">
+      <label for="stName">اسم الطالب</label>
+      <input id="stName" type="text" placeholder="مثال: أحمد محمد علي">
+      <button class="primary" id="addBtn">اعمل كود جديد</button>
+      <div class="newcode hidden" id="newBox">
+        <b>الكود الجاهز — ابعته للطالب على الواتساب:</b>
+        <code id="newCode"></code>
+        <button class="ghost mini" id="copyNew" style="margin-inline-start:8px">نسخ</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b style="font-size:14px">الطلبة</b>
+        <button class="ghost mini" id="refresh">تحديث</button>
+      </div>
+      <table>
+        <thead><tr><th>الاسم</th><th>الكود</th><th>الحالة</th><th>دخول</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5" class="hint">مفيش طلبة لسه.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="hint">لو الطالب قال الكود مش شغال: اضغط «إيقاف» وبعدها «تشغيل» تاني، أو اعمل له كود جديد. أي كود متوقف الطالب مش هيقدر يفتح التطبيق بيه.</p>
+  </div>
+</main>
+<script>
+(function(){
+  var API='https://tarikh-auth.nowaytosakr.workers.dev';
+  var K='ta3lom:adminkey';
+  var keyInput=document.getElementById('adminKey');
+  var panel=document.getElementById('panel');
+  var loginCard=document.getElementById('loginCard');
+  var rows=document.getElementById('rows');
+  function getKey(){ try{ return localStorage.getItem(K)||''; }catch(e){ return ''; } }
+  function call(action, extra){
+    var body=Object.assign({key:getKey()}, extra||{});
+    return fetch(API+'/admin/'+action,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){return r.json();});
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
+  function load(){
+    rows.innerHTML='<tr><td colspan="5" class="hint">بيحمّل…</td></tr>';
+    call('list').then(function(d){
+      if(!d.ok){ rows.innerHTML='<tr><td colspan="5" class="hint off">المفتاح مش صح.</td></tr>'; return; }
+      if(!d.students.length){ rows.innerHTML='<tr><td colspan="5" class="hint">مفيش طلبة لسه.</td></tr>'; return; }
+      rows.innerHTML=d.students.map(function(s){
+        return '<tr><td>'+esc(s.name)+'</td><td><code>'+esc(s.code||'—')+'</code></td>'+
+          '<td class="'+(s.active?'ok':'off')+'">'+(s.active?'شغال':'موقوف')+'</td>'+
+          '<td class="hint">'+(s.logins||0)+' مرة<br>'+fmt(s.lastLogin)+'</td>'+
+          '<td style="white-space:nowrap">'+
+          '<button class="ghost mini" data-act="'+(s.active?'revoke':'restore')+'" data-id="'+s.id+'">'+(s.active?'إيقاف':'تشغيل')+'</button> '+
+          '<button class="danger mini" data-act="delete" data-id="'+s.id+'">حذف</button></td></tr>';
+      }).join('');
+    }).catch(function(){ rows.innerHTML='<tr><td colspan="5" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
+  }
+  document.getElementById('saveKey').addEventListener('click', function(){
+    var v=(keyInput.value||'').trim(); if(!v) return;
+    try{ localStorage.setItem(K,v); }catch(e){}
+    loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load();
+  });
+  document.getElementById('refresh').addEventListener('click', load);
+  document.getElementById('addBtn').addEventListener('click', function(){
+    var name=(document.getElementById('stName').value||'').trim();
+    if(!name){ alert('اكتب اسم الطالب'); return; }
+    call('add',{name:name}).then(function(d){
+      if(!d.ok){ alert('حصلت مشكلة: '+(d.error||'')); return; }
+      document.getElementById('stName').value='';
+      var box=document.getElementById('newBox'); box.classList.remove('hidden');
+      document.getElementById('newCode').textContent=d.student.code;
+      load();
+    });
+  });
+  document.getElementById('copyNew').addEventListener('click', function(){
+    var t=document.getElementById('newCode').textContent;
+    if(navigator.clipboard) navigator.clipboard.writeText(t);
+  });
+  rows.addEventListener('click', function(e){
+    var b=e.target.closest('button[data-act]'); if(!b) return;
+    var act=b.getAttribute('data-act'), id=b.getAttribute('data-id');
+    if(act==='delete' && !confirm('تحذف الطالب خالص؟')) return;
+    call(act,{id:id}).then(load);
+  });
+  if(getKey()){ loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); }
+})();
+</script>
+</body>
+</html>
