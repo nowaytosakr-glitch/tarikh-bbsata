@@ -1,6 +1,11 @@
 /* بوابة الطالب — التحقق على السيرفر (Cloudflare Worker)، مفيش باسوردات جوّه الصفحة. */
 (function () {
   var API = 'https://tarikh-auth.nowaytosakr.workers.dev';
+  var API2 = 'https://tarikh-auth.pages.dev';
+  // جرّب الأساسي، ولو الشبكة فشلت (مش رفض كود) جرّب الاحتياطي
+  function apiFetch(path, opts) {
+    return fetch(API + path, opts).catch(function () { return fetch(API2 + path, opts); });
+  }
   var KEY = 'ta3lom:student:v1';
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
@@ -59,7 +64,7 @@
       var code = (input.value || '').trim().toUpperCase();
       if (!code) { err.textContent = 'اكتب الكود الأول'; return; }
       btn.disabled = true; err.textContent = 'بيتحقق…';
-      fetch(API + '/login', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ code: code }) })
+      apiFetch('/login', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ code: code }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d && d.ok) { save({ token: d.token, name: d.name, at: Date.now() }); location.reload(); }
@@ -73,7 +78,7 @@
   var s = read();
   if (!s || !s.token) { gate(); return; }
   lockApp(false); showName(s.name);
-  fetch(API + '/verify?t=' + encodeURIComponent(s.token))
+  apiFetch('/verify?t=' + encodeURIComponent(s.token))
     .then(function (r) { return r.json(); })
     .then(function (d) { if (!d || !d.ok) { clear(); gate('الكود بتاعك اتوقف — كلّم أ/ عمرو أحمد صقر'); } else { showName(d.name); } })
     .catch(function () {});
