@@ -38,11 +38,17 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   <div><h1>لوحة إدارة الطلبة</h1><span>تعلم التاريخ الوطني ببساطة — أ/ عمرو أحمد صقر</span></div>
 </header>
 <main>
-  <div class="card" id="loginCard">
+  <div class="card hidden" id="setupCard">
+    <label for="newKey">أول مرة: اختار مفتاح إدارة خاص بيك</label>
+    <input id="newKey" type="password" placeholder="8 حروف أو أرقام على الأقل">
+    <input id="newKey2" type="password" placeholder="اكتبه تاني" style="margin-top:8px">
+    <button class="primary" id="doSetup">حفظ المفتاح</button>
+    <p class="hint">المفتاح ده هيفتح اللوحة دي بس، وانت الوحيد اللي يعرفه. احفظه في مكان آمن.</p>
+  </div>
+  <div class="card hidden" id="loginCard">
     <label for="adminKey">مفتاح الإدارة</label>
     <input id="adminKey" type="password" placeholder="اكتب المفتاح الخاص بك">
     <button class="primary" id="saveKey">دخول</button>
-    <p class="hint">المفتاح ده خاص بيك انت بس. متبعتوش لحد.</p>
   </div>
   <div id="panel" class="hidden">
     <div class="card">
@@ -101,7 +107,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   document.getElementById('saveKey').addEventListener('click', function(){
     var v=(keyInput.value||'').trim(); if(!v) return;
     try{ localStorage.setItem(K,v); }catch(e){}
-    loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load();
+    afterKey();
   });
   document.getElementById('refresh').addEventListener('click', load);
   document.getElementById('addBtn').addEventListener('click', function(){
@@ -125,7 +131,26 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(act==='delete' && !confirm('تحذف الطالب خالص؟')) return;
     call(act,{id:id}).then(load);
   });
-  if(getKey()){ loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); }
+  var setupCard=document.getElementById('setupCard');
+  function afterKey(){ loginCard.classList.add('hidden'); setupCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); }
+  document.getElementById('doSetup').addEventListener('click', function(){
+    var a=document.getElementById('newKey').value||'', b=document.getElementById('newKey2').value||'';
+    if(a.length<8){ alert('المفتاح لازم 8 حروف أو أرقام على الأقل'); return; }
+    if(a!==b){ alert('المفتاحين مش زي بعض'); return; }
+    fetch(API+'/admin/setup',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:a})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d.ok){ try{ localStorage.setItem(K,a); }catch(e){} afterKey(); }
+        else if(d.error==='already_set'){ alert('فيه مفتاح متسجل بالفعل على السيرفر.'); location.reload(); }
+        else alert('حصلت مشكلة: '+(d.error||''));
+      })
+      .catch(function(){ alert('مش قادر أوصل للسيرفر.'); });
+  });
+  fetch(API+'/admin/status').then(function(r){return r.json();}).then(function(d){
+    if(d && d.needsSetup){ setupCard.classList.remove('hidden'); loginCard.classList.add('hidden'); }
+    else if(getKey()){ afterKey(); }
+    else { loginCard.classList.remove('hidden'); }
+  }).catch(function(){ if(getKey()){ afterKey(); } else { loginCard.classList.remove('hidden'); } });
 })();
 </script>
 </body>
