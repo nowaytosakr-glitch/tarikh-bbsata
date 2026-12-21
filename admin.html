@@ -51,6 +51,13 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     <button class="primary" id="saveKey">دخول</button>
   </div>
   <div id="panel" class="hidden">
+    <div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">
+      <div>
+        <b style="font-size:14px">افتح التطبيق</b>
+        <div class="hint">دي لوحة الإدارة — الأكواد دي للطلبة. انت مش محتاج كود.</div>
+      </div>
+      <button class="primary" id="openApp" style="width:auto;margin-top:0;padding:13px 22px">افتح التطبيق ›</button>
+    </div>
     <div class="card">
       <label for="stName">اسم الطالب</label>
       <input id="stName" type="text" placeholder="مثال: أحمد محمد علي">
@@ -124,6 +131,26 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   document.getElementById('saveKey').addEventListener('click', function(){
     var v=(document.getElementById('adminKey').value||'').trim(); if(!v) return;
     setKey(v); afterKey();
+  });
+  document.getElementById('openApp').addEventListener('click', function(){
+    var k=getKey();
+    if(!k){ alert('ادخل بمفتاح الإدارة الأول'); return; }
+    var btn=this; btn.disabled=true; btn.textContent='بيفتح…';
+    apiFetch('/owner',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:k})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d && d.ok){
+          try{ localStorage.setItem('ta3lom:student:v1', JSON.stringify({token:d.token,name:'المالك',owner:true,at:Date.now()})); }catch(e){}
+          location.href='./';
+        } else if(d && d.error==='forbidden'){
+          btn.disabled=false; btn.textContent='افتح التطبيق ›';
+          alert('مفتاح الإدارة اتغير أو مش متسجل — اعمل المفتاح من جديد.');
+        } else {
+          btn.disabled=false; btn.textContent='افتح التطبيق ›';
+          alert('حصلت مشكلة: '+((d&&d.error)||''));
+        }
+      })
+      .catch(function(){ btn.disabled=false; btn.textContent='افتح التطبيق ›'; alert('مش قادر أوصل للسيرفر.'); });
   });
   document.getElementById('refresh').addEventListener('click', load);
   document.getElementById('addBtn').addEventListener('click', function(){
