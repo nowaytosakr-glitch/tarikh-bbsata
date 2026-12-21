@@ -77,6 +77,8 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
 <script>
 (function(){
   var API='https://tarikh-auth.nowaytosakr.workers.dev';
+  var API2='https://tarikh-auth.pages.dev';
+  function apiFetch(path, opts){ return fetch(API+path, opts).catch(function(){ return fetch(API2+path, opts); }); }
   var K='ta3lom:adminkey';
   var setupCard=document.getElementById('setupCard');
   var loginCard=document.getElementById('loginCard');
@@ -86,7 +88,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   function setKey(v){ try{ localStorage.setItem(K,v); }catch(e){} }
   function call(action, extra){
     var body=Object.assign({key:getKey()}, extra||{});
-    return fetch(API+'/admin/'+action,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){return r.json();});
+    return apiFetch('/admin/'+action,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){return r.json();});
   }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
@@ -110,7 +112,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     var a=document.getElementById('newKey').value||'', b=document.getElementById('newKey2').value||'';
     if(a.length<8){ alert('المفتاح لازم 8 حروف أو أرقام على الأقل'); return; }
     if(a!==b){ alert('المفتاحين مش زي بعض'); return; }
-    fetch(API+'/admin/setup',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:a})})
+    apiFetch('/admin/setup',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:a})})
       .then(function(r){return r.json();})
       .then(function(d){
         if(d.ok){ setKey(a); afterKey(); }
@@ -145,7 +147,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(act==='delete' && !confirm('تحذف الطالب خالص؟')) return;
     call(act,{id:id}).then(load);
   });
-  fetch(API+'/admin/status').then(function(r){return r.json();}).then(function(d){
+  apiFetch('/admin/status').then(function(r){return r.json();}).then(function(d){
     if(d && d.needsSetup){ setupCard.classList.remove('hidden'); }
     else if(getKey()){ afterKey(); }
     else { loginCard.classList.remove('hidden'); }
