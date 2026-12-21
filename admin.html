@@ -71,24 +71,26 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
         <tbody id="rows"><tr><td colspan="5" class="hint">مفيش طلبة لسه.</td></tr></tbody>
       </table>
     </div>
-    <p class="hint">لو الطالب قال الكود مش شغال: اضغط «إيقاف» وبعدها «تشغيل» تاني، أو اعمل له كود جديد. أي كود متوقف الطالب مش هيقدر يفتح التطبيق بيه.</p>
+    <p class="hint">لو طالب قال الكود مش شغال: اضغط «إيقاف» وبعدها «تشغيل»، أو اعمل له كود جديد. الكود الموقوف مش بيفتح التطبيق.</p>
   </div>
 </main>
 <script>
 (function(){
   var API='https://tarikh-auth.nowaytosakr.workers.dev';
   var K='ta3lom:adminkey';
-  var keyInput=document.getElementById('adminKey');
-  var panel=document.getElementById('panel');
+  var setupCard=document.getElementById('setupCard');
   var loginCard=document.getElementById('loginCard');
+  var panel=document.getElementById('panel');
   var rows=document.getElementById('rows');
   function getKey(){ try{ return localStorage.getItem(K)||''; }catch(e){ return ''; } }
+  function setKey(v){ try{ localStorage.setItem(K,v); }catch(e){} }
   function call(action, extra){
     var body=Object.assign({key:getKey()}, extra||{});
     return fetch(API+'/admin/'+action,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){return r.json();});
   }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
+  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); }
   function load(){
     rows.innerHTML='<tr><td colspan="5" class="hint">بيحمّل…</td></tr>';
     call('list').then(function(d){
@@ -104,10 +106,22 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       }).join('');
     }).catch(function(){ rows.innerHTML='<tr><td colspan="5" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
   }
+  document.getElementById('doSetup').addEventListener('click', function(){
+    var a=document.getElementById('newKey').value||'', b=document.getElementById('newKey2').value||'';
+    if(a.length<8){ alert('المفتاح لازم 8 حروف أو أرقام على الأقل'); return; }
+    if(a!==b){ alert('المفتاحين مش زي بعض'); return; }
+    fetch(API+'/admin/setup',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:a})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d.ok){ setKey(a); afterKey(); }
+        else if(d.error==='already_set'){ alert('فيه مفتاح متسجل بالفعل.'); location.reload(); }
+        else alert('حصلت مشكلة: '+(d.error||''));
+      })
+      .catch(function(){ alert('مش قادر أوصل للسيرفر.'); });
+  });
   document.getElementById('saveKey').addEventListener('click', function(){
-    var v=(keyInput.value||'').trim(); if(!v) return;
-    try{ localStorage.setItem(K,v); }catch(e){}
-    afterKey();
+    var v=(document.getElementById('adminKey').value||'').trim(); if(!v) return;
+    setKey(v); afterKey();
   });
   document.getElementById('refresh').addEventListener('click', load);
   document.getElementById('addBtn').addEventListener('click', function(){
@@ -131,23 +145,8 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(act==='delete' && !confirm('تحذف الطالب خالص؟')) return;
     call(act,{id:id}).then(load);
   });
-  var setupCard=document.getElementById('setupCard');
-  function afterKey(){ loginCard.classList.add('hidden'); setupCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); }
-  document.getElementById('doSetup').addEventListener('click', function(){
-    var a=document.getElementById('newKey').value||'', b=document.getElementById('newKey2').value||'';
-    if(a.length<8){ alert('المفتاح لازم 8 حروف أو أرقام على الأقل'); return; }
-    if(a!==b){ alert('المفتاحين مش زي بعض'); return; }
-    fetch(API+'/admin/setup',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({key:a})})
-      .then(function(r){return r.json();})
-      .then(function(d){
-        if(d.ok){ try{ localStorage.setItem(K,a); }catch(e){} afterKey(); }
-        else if(d.error==='already_set'){ alert('فيه مفتاح متسجل بالفعل على السيرفر.'); location.reload(); }
-        else alert('حصلت مشكلة: '+(d.error||''));
-      })
-      .catch(function(){ alert('مش قادر أوصل للسيرفر.'); });
-  });
   fetch(API+'/admin/status').then(function(r){return r.json();}).then(function(d){
-    if(d && d.needsSetup){ setupCard.classList.remove('hidden'); loginCard.classList.add('hidden'); }
+    if(d && d.needsSetup){ setupCard.classList.remove('hidden'); }
     else if(getKey()){ afterKey(); }
     else { loginCard.classList.remove('hidden'); }
   }).catch(function(){ if(getKey()){ afterKey(); } else { loginCard.classList.remove('hidden'); } });
