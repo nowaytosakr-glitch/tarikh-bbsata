@@ -1,0 +1,93 @@
+/* بوابة المقدمة — فيديو التعريف أول ما التطبيق يفتح.
+ * - بتظهر مرة واحدة لكل طالب (localStorage).
+ * - زرار «تخطي» ظاهر من أول لحظة، ومهلة قصوى ٣ ثواني.
+ * - ?nogate=1 في اللينك بيتخطى البوابة خالص (للتشخيص).
+ * - لو الفيديو مش راضي يشتغل لأي سبب، البوابة بتتشال فورًا.
+ */
+(function () {
+  var KEY = 'ta3lom:intro:v2';
+
+  // تخطي البوابة بالكامل: ?nogate=1 أو #nogate=1
+  try {
+    if (/[?&]nogate=1/.test(location.search) || /[?&]nogate=1/.test(location.hash)) {
+      document.documentElement.setAttribute('data-nogate', '1');
+      return;
+    }
+  } catch (e) {}
+
+  try { if (localStorage.getItem(KEY) === '1') return; } catch (e) {}
+
+  var style = document.createElement('style');
+  style.textContent = [
+    '#introGate{position:fixed;inset:0;z-index:9999;background:#240B33;display:flex;',
+    'align-items:center;justify-content:center;opacity:1;transition:opacity .35s ease}',
+    '#introGate.out{opacity:0;pointer-events:none}',
+    '#introGate video{width:100%;height:100%;object-fit:cover;background:#240B33}',
+    '@media (min-aspect-ratio: 3/4){#introGate video{object-fit:contain}}',
+    '#introSound{position:absolute;inset-inline-end:16px;bottom:calc(18px + env(safe-area-inset-bottom));',
+    'width:46px;height:46px;border-radius:50%;border:2px solid rgba(226,190,110,.7);',
+    'background:rgba(24,8,34,.6);color:#E7C77A;font-size:20px;line-height:1;display:flex;',
+    'align-items:center;justify-content:center;cursor:pointer;z-index:2}',
+    '#introSkip{position:absolute;top:calc(14px + env(safe-area-inset-top));inset-inline-start:14px;',
+    'z-index:3;padding:9px 18px;border-radius:999px;border:2px solid rgba(226,190,110,.85);',
+    'background:rgba(24,8,34,.78);color:#F0D9A8;font:700 15px/1 "Cairo","Segoe UI",sans-serif;',
+    'cursor:pointer;letter-spacing:.2px}',
+    '#introSkip:active{transform:scale(.97)}',
+    'body.intro-locked{overflow:hidden}'
+  ].join('');
+  document.head.appendChild(style);
+
+  var gate = document.createElement('div');
+  gate.id = 'introGate';
+  gate.innerHTML = '<video id="introVideo" src="assets/intro.mp4" playsinline preload="auto" muted></video>' +
+    '<button id="introSound" type="button" aria-label="تشغيل الصوت">🔇</button>' +
+    '<button id="introSkip" type="button">تخطي ›</button>';
+  document.body.appendChild(gate);
+  document.body.classList.add('intro-locked');
+
+  var video = document.getElementById('introVideo');
+  var soundBtn = document.getElementById('introSound');
+  var skipBtn = document.getElementById('introSkip');
+  var done = false;
+
+  function finish() {
+    if (done) return;
+    done = true;
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    gate.classList.add('out');
+    document.body.classList.remove('intro-locked');
+    setTimeout(function () { if (gate.parentNode) gate.parentNode.removeChild(gate); }, 400);
+  }
+
+  skipBtn.addEventListener('click', finish);
+  skipBtn.addEventListener('touchend', function (e) { e.preventDefault(); finish(); }, { passive: false });
+
+  soundBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    video.muted = !video.muted;
+    soundBtn.textContent = video.muted ? '🔇' : '🔊';
+    if (!video.muted) video.play().catch(function () {});
+  });
+
+  video.addEventListener('ended', finish);
+  video.addEventListener('error', finish);
+  video.addEventListener('stalled', function () { setTimeout(function () { if (video.readyState < 2) finish(); }, 800); });
+
+  // مهلة قصوى ٣ ثواني مهما حصل
+  setTimeout(finish, 3000);
+
+  var p = video.play();
+  if (p && p.then) {
+    p.then(function () {
+      video.muted = false;
+      soundBtn.textContent = '🔊';
+      video.play().catch(function () {
+        video.muted = true;
+        soundBtn.textContent = '🔇';
+      });
+    }).catch(function () {
+      video.muted = true;
+      video.play().catch(finish);
+    });
+  }
+})();
