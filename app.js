@@ -58,6 +58,7 @@
   function g1Lessons() { return D.g1.lessons || []; }
   function g1Exams() { return D.g1.exams || []; }
   function g2Units() { return D.g2.units || []; }
+  function g2Exams() { return D.g2.exams || []; }
   function g2Lessons() {
     var out = [];
     g2Units().forEach(function (u) {
@@ -75,8 +76,8 @@
       var ls = g1Lessons(), es = g1Exams();
       return { mcq: countMcq(ls) + countMcq(es), lessons: ls.length, exams: es.length };
     }
-    var g2l = g2Lessons();
-    return { mcq: countMcq(g2l), lessons: g2l.length, exams: 0 };
+    var g2l = g2Lessons(), g2e = g2Exams();
+    return { mcq: countMcq(g2l) + countMcq(g2e), lessons: g2l.length, exams: g2e.length };
   }
 
   function setActiveTab(tab) {
@@ -133,14 +134,15 @@
   }
 
   function examsBlock() {
-    if (state.grade !== 'g1') return '';
-    var rows = g1Exams().map(function (e, i) {
-      return '<a class="row" href="#/quiz/g1/exam/' + i + '">' +
+    var list = state.grade === 'g1' ? g1Exams() : g2Exams();
+    if (!list.length) return '';
+    var rows = list.map(function (e, i) {
+      return '<a class="row" href="#/quiz/' + state.grade + '/exam/' + i + '">' +
         '<div class="row-num">' + (i + 1) + '</div>' +
         '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
         '<div class="row-sub">' + e.mcq.length + ' اختيار · ' + e.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
     }).join('');
-    return '<div class="section-head"><h2>الامتحانات الشاملة</h2><span class="link">' + g1Exams().length + '</span></div>' +
+    return '<div class="section-head"><h2>الامتحانات الشاملة</h2><span class="link">' + list.length + '</span></div>' +
       '<div class="card card-tight">' + rows + '</div>';
   }
 
@@ -181,11 +183,11 @@
         '<div class="hero-stats">' +
           '<div class="stat"><b>' + ar(st.mcq) + '</b><span>سؤال اختيار جاهز</span></div>' +
           '<div class="stat"><b>' + ar(st.lessons) + '</b><span>درس</span></div>' +
-          '<div class="stat"><b>' + (state.grade === 'g1' ? ar(st.exams) : '—') + '</b><span>امتحان شامل</span></div>' +
+          '<div class="stat"><b>' + ar(st.exams) + '</b><span>امتحان شامل</span></div>' +
         '</div>' +
         '<div class="hero-actions">' +
           '<a class="btn" href="#/lesson/' + state.grade + '/0">ابدأ من أول درس</a>' +
-          '<a class="btn btn-ghost" href="' + (state.grade === 'g1' ? '#/exams' : '#/bank') + '">' + (state.grade === 'g1' ? 'الامتحانات' : 'بنك الأسئلة') + '</a>' +
+          '<a class="btn btn-ghost" href="#/exams">الامتحانات</a>' +
         '</div>' +
       '</section>' +
       lastHtml +
@@ -197,7 +199,7 @@
       '<div class="card card-tight">' + pending + '</div>' +
       '<div class="notice">' + (state.grade === 'g1'
         ? '<b>نسخة تجريبية:</b> الأسئلة والامتحانات اللي عليها ✓ من ملفاتك المعتمدة. المذكرات المصممة والشرح والخرائط والفيديوهات لسه مستنية ملفاتها، وكل قسم مكتوب فيه بالتفصيل إيه المطلوب منك.'
-        : '<b>تانية ثانوي:</b> الإجابة الصح لكل سؤال اختيار من كتاب الوزارة نفسه، ومعاها نص الصفحة ورقمها. لو الكتاب مش بيغطي السؤال بيتقال عليه صريح بدل التخمين. المقالي لسه بيتجهز.') + '</div>' +
+        : '<b>تانية ثانوي:</b> الإجابة الصح لكل سؤال اختيار من كتاب الوزارة نفسه، ومعاها نص الصفحة ورقمها. لو الكتاب مش بيغطي السؤال بيتقال عليه صريح بدل التخمين. المقالي موجودة بإجاباتها النموذجية من الكتاب.') + '</div>' +
       footer();
   }
 
@@ -325,11 +327,16 @@
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
 
-  function viewExamEssays(grade, idx) {
+  function viewExamEssays(grade, idx, type) {
     setActiveTab('exams');
-    var src = grade === 'g1' ? g1Exams()[idx] : g2Lessons()[idx];
+    var isExam = type === 'exam';
+    var src = isExam
+      ? (grade === 'g1' ? g1Exams()[idx] : g2Exams()[idx])
+      : (grade === 'g1' ? g1Exams()[idx] : g2Lessons()[idx]);
     if (!src) return viewExams();
-    var ansSet = (window.ESSAY_EXAM_ANSWERS && window.ESSAY_EXAM_ANSWERS[grade + ':' + idx]) || null;
+    var ansSet = isExam
+      ? ((window.ESSAY_EXAM_ANSWERS && window.ESSAY_EXAM_ANSWERS[grade + ':' + idx]) || null)
+      : ((window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null);
     var items = (src.essay || []).map(function (q, qi) {
       var a = ansSet ? ansSet[String(qi)] : null;
       if (!a) return '<li><b>' + q.n + '.</b> ' + esc(q.text) + '</li>';
@@ -364,8 +371,25 @@
           '<div class="row-main"><div class="row-title">' + esc(l.title || l.label) + '</div>' +
           '<div class="row-sub">' + (l.mcq || []).length + ' سؤال اختيار' + (ready ? ' · بتصحيح فوري' : '') + '</div></div>' + goIcon() + '</a>';
       }).join('');
+      var g2e = g2Exams();
+      var g2ExamRows = g2e.map(function (e, i) {
+        return '<a class="row" href="#/quiz/g2/exam/' + i + '">' +
+          '<div class="row-num" style="background:var(--gold);color:#2a1140">' + (i + 1) + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
+          '<div class="row-sub">' + e.mcq.length + ' اختيار · ' + e.essay.length + ' مقالي</div></div>' + goIcon() + '</a>' +
+          ((e.essay || []).length
+            ? '<a class="row" href="#/essayexam/g2/exam/' + i + '" style="margin-top:-6px">' +
+                '<div class="row-num" style="background:#B8862B">✎</div>' +
+                '<div class="row-main"><div class="row-title">الأسئلة المقالية — ' + esc(e.title) + '</div>' +
+                '<div class="row-sub">' + e.essay.length + ' سؤال بالإجابة النموذجية</div></div>' + goIcon() + '</a>'
+            : '');
+      }).join('');
       return head +
         '<div class="notice"><b>إجابات «' + esc(G.short) + '» من كتاب الوزارة نفسه.</b><br>كل إجابة معاها نص الصفحة ورقمها، والسؤال اللي الكتاب مش بيغطيه بيتقال عليه صريح بدل التخمين.</div>' +
+        (g2e.length
+          ? '<div class="section-head"><h2>الامتحانات الشاملة</h2><span class="link">' + g2e.length + '</span></div>' +
+            '<div class="card card-tight">' + g2ExamRows + '</div>'
+          : '') +
         '<div class="section-head"><h2>امتحانات الدروس</h2><span class="link">' + g2l.length + '</span></div>' +
         '<div class="card card-tight">' + rows2 + '</div>' +
         '<a class="btn btn-line" style="width:100%;margin-top:14px" href="#/bank">افتح بنك الأسئلة كامل</a>' + footer();
@@ -502,7 +526,7 @@
   /* ---------------- quiz ---------------- */
   function startQuiz(grade, type, idx) {
     idx = parseInt(idx, 10);
-    var src = grade === 'g1' ? (type === 'exam' ? g1Exams()[idx] : g1Lessons()[idx]) : g2Lessons()[idx];
+    var src = grade === 'g1' ? (type === 'exam' ? g1Exams()[idx] : g1Lessons()[idx]) : (type === 'exam' ? g2Exams()[idx] : g2Lessons()[idx]);
     if (!src) return null;
     var qs = (src.mcq || []).map(function (q, i) {
       var c = {};
@@ -511,7 +535,7 @@
       return c;
     }).filter(function (q) { return q.correct != null; });
     if (!qs.length) return null;
-    var title = grade === 'g1' ? (type === 'exam' ? src.title : cleanLessonTitle(src.title)) : (src.title || src.label);
+    var title = (type === 'exam') ? src.title : (grade === 'g1' ? cleanLessonTitle(src.title) : (src.title || src.label));
     return { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false };
   }
 
@@ -674,7 +698,9 @@
       html = viewLessons();
     } else if (view === 'essayexam' && p[1]) {
       if ((p[1] === 'g1' || p[1] === 'g2') && p[1] !== state.grade) setGrade(p[1]);
-      html = viewExamEssays(p[1], p[2]);
+      html = (p[2] === 'exam')
+        ? viewExamEssays(p[1], p[3], 'exam')
+        : viewExamEssays(p[1], p[2]);
     } else if (view === 'exams') {
       html = viewExams();
     } else if (view === 'bank') {
