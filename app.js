@@ -27,6 +27,20 @@
   var quiz = null;
   var CFG = window.APP_CONFIG || {};
   var GATE = CFG.gate || { enabled: false, salt: '', hash: '' };
+
+  /* ---------- التواصل مع الخادم (نفس worker الأكواد) ---------- */
+  var API = 'https://tarikh-auth.nowaytosakr.workers.dev';
+  var API2 = 'https://tarikh-auth.pages.dev';
+  function apiFetch(path, opts) { return fetch(API + path, opts).catch(function () { return fetch(API2 + path, opts); }); }
+  function apiPost(path, body) {
+    return apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json(); });
+  }
+  function studentToken() {
+    try { var s = JSON.parse(localStorage.getItem('ta3lom:student:v1') || 'null'); return s && s.token ? s.token : null; } catch (e) { return null; }
+  }
+  var essayCtx = null;
+  function essayExamKey() { return essayCtx ? (essayCtx.grade + ':' + essayCtx.type + ':' + essayCtx.idx) : ''; }
   var gateMsg = '';
 
   function gateOn() { return !!(GATE && GATE.enabled && GATE.hash); }
@@ -191,6 +205,9 @@
         '</div>' +
       '</section>' +
       lastHtml +
+      '<div class="section-head"><h2>نتايجي</h2></div>' +
+      '<a class="row" href="#/myresults"><div class="row-main"><div class="row-title">محاولاتي ودرجاتي</div>' +
+      '<div class="row-sub">كل امتحان حليته محفوظ عند أ/ عمرو</div></div><span class="badge">افتح</span></a>' +
       '<div class="section-head"><h2>الدروس</h2><span class="link">' + ar(st.lessons) + ' دروس</span></div>' +
       '<p class="legend">كل درس فيه أربع حاجات: مذكرة، أسئلة، امتحان إلكتروني، فيديو. ✓ جاهز · ⏳ مستني منك.</p>' +
       lessonList(state.grade) +
@@ -334,26 +351,40 @@
       ? (grade === 'g1' ? g1Exams()[idx] : g2Exams()[idx])
       : (grade === 'g1' ? g1Exams()[idx] : g2Lessons()[idx]);
     if (!src) return viewExams();
+    essayCtx = { grade: grade, idx: parseInt(idx, 10), type: type, title: src.title || 'الأسئلة المقالية' };
+    var E = window.ESSAY_EVAL;
+    var keyed = !!(E && E.hasKeypoints && E.hasKeypoints(essayExamKey()));
     var ansSet = isExam
       ? ((window.ESSAY_EXAM_ANSWERS && window.ESSAY_EXAM_ANSWERS[grade + ':' + idx]) || null)
       : ((window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null);
     var items = (src.essay || []).map(function (q, qi) {
       var a = ansSet ? ansSet[String(qi)] : null;
+      var hasKp = keyed && !!E.keypointsFor(essayExamKey(), qi);
       if (!a) return '<li><b>' + q.n + '.</b> ' + esc(q.text) + '</li>';
-      return '<li class="essay">' +
+      return '<li class="essay" data-qi="' + qi + '">' +
         '<div class="essay-q"><b>' + q.n + '.</b> ' + esc(q.text) + '</div>' +
-        '<textarea class="essay-box" rows="5" placeholder="اكتب إجابتك هنا (اختياري — مش بيتصحح)"></textarea>' +
-        '<button class="btn btn-line essay-reveal" type="button" data-act="essay-reveal">اعرض الإجابة النموذجية</button>' +
+        '<textarea class="essay-box" rows="5" placeholder="' + (hasKp ? 'اكتب إجابتك هنا، وبعدها اضغط «قيّم إجابتي»' : 'اكتب إجابتك هنا (اختياري — مش بيتصحح)') + '"></textarea>' +
+        '<div class="essay-acts">' +
+          (hasKp ? '<button class="btn btn-purple essay-eval" type="button" data-act="essay-eval" data-qi="' + qi + '">قيّم إجابتي</button>' : '') +
+          '<button class="btn btn-line essay-reveal" type="button" data-act="essay-reveal">اعرض الإجابة النموذجية</button>' +
+        '</div>' +
+        (hasKp ? '<div class="essay-evalbox" hidden></div>' : '') +
         '<div class="essay-answer" hidden>' +
           '<div class="ea-head">الإجابة النموذجية</div>' +
           '<p class="ea-body">' + esc(a.a) + '</p>' +
           '<div class="ea-src">من كتاب الوزارة — ص. ' + a.p.join(' / ') + '</div>' +
         '</div></li>';
     }).join('');
+    var saveBlock = keyed ? '<div class="card essay-save">' +
+        '<b>خلصت الإجابات؟</b>' +
+        '<p class="meta">التقييم ده تقديري وبيساعدك تراجع، ومش درجة رسمية — أ/ عمرو بيقدر يعدّلها من لوحة الإدارة.</p>' +
+        '<button class="btn" style="width:100%" data-act="essay-save">احفظ إجاباتي عند أ/ عمرو</button>' +
+        '<div class="essay-save-msg" id="essaySaveMsg"></div>' +
+      '</div>' : '';
     return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
       '<div class="page-head"><p class="eyebrow">' + esc(src.title || '') + '</p><h1>الأسئلة المقالية</h1>' +
       '<p class="meta">' + (src.essay || []).length + ' سؤال مقالي — الإجابة النموذجية من كتاب الوزارة بأرقام الصفحات</p></div>' +
-      '<ul class="essays">' + items + '</ul>' + footer();
+      '<ul class="essays">' + items + '</ul>' + saveBlock + footer();
   }
 
   function viewExams() {
@@ -567,6 +598,149 @@
       '</div>';
   }
 
+  /* ---------------- النتايج على السيرفر ---------------- */
+  function fmtWhen(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    return d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function saveQuizResult() {
+    if (!quiz || quiz.saved === 'saving' || quiz.saved === 'ok') return;
+    var tok = studentToken();
+    if (!tok) { quiz.saved = 'noauth'; return; }
+    var chosen = quiz.questions.map(function (q, i) { var a = quiz.answers[i]; return a == null ? -1 : a; });
+    quiz.saved = 'saving';
+    apiPost('/result/save', {
+      token: tok, grade: quiz.grade, type: quiz.type, idx: quiz.idx,
+      title: quiz.title, chosen: chosen
+    }).then(function (d) {
+      quiz.saved = (d && d.ok) ? 'ok' : 'fail';
+      if (d && d.ok) quiz.savedResult = d.result;
+      if (quiz.done) render();
+    }).catch(function () {
+      quiz.saved = 'fail';
+      if (quiz.done) render();
+    });
+  }
+
+  function savedNote() {
+    if (!quiz) return '';
+    if (quiz.saved === 'ok') return '<div class="saved-note ok">النتيجة اتسجلت عند أ/ عمرو — <a href="#/myresults">شوف نتايجي</a></div>';
+    if (quiz.saved === 'fail') return '<div class="saved-note bad">النتيجة متسجلتش على السيرفر (مشكلة شبكة). جرّب تحل تاني أو كلم أ/ عمرو.</div>';
+    if (quiz.saved === 'noauth') return '';
+    if (quiz.saved === 'saving') return '<div class="saved-note">بيسجل نتيجتك…</div>';
+    return '';
+  }
+
+  function essayItems() {
+    var out = [];
+    var lis = app.querySelectorAll('.essay[data-qi]');
+    Array.prototype.forEach.call(lis, function (li) {
+      var qi = parseInt(li.getAttribute('data-qi'), 10);
+      var ta = li.querySelector('.essay-box');
+      var text = ta ? ta.value.trim() : '';
+      if (!text) return;
+      var kps = (window.ESSAY_EVAL && window.ESSAY_EVAL.keypointsFor) ? window.ESSAY_EVAL.keypointsFor(essayExamKey(), qi) : null;
+      var res = kps ? window.ESSAY_EVAL.score(text, kps) : { score: 0, max: 0, covered: [], total: 0 };
+      out.push({ qi: qi, text: text, score: res.score, max: res.max, covered: res.covered.length, kp: res.total });
+    });
+    return out;
+  }
+
+  function evalEssay(btn) {
+    var li = btn.closest('.essay');
+    if (!li) return;
+    var qi = parseInt(btn.getAttribute('data-qi'), 10);
+    var ta = li.querySelector('.essay-box');
+    var box = li.querySelector('.essay-evalbox');
+    var kps = (window.ESSAY_EVAL && window.ESSAY_EVAL.keypointsFor) ? window.ESSAY_EVAL.keypointsFor(essayExamKey(), qi) : null;
+    if (!kps || !box) return;
+    var text = ta ? ta.value.trim() : '';
+    if (text.length < 5) {
+      box.hidden = false;
+      box.innerHTML = '<div class="eval-empty">اكتب إجابتك الأول، وبعدها اضغط «قيّم إجابتي».</div>';
+      return;
+    }
+    var r = window.ESSAY_EVAL.score(text, kps);
+    var pct = Math.round(r.pct * 100);
+    var band = pct >= 80 ? 'إجابة قوية' : pct >= 50 ? 'إجابة متوسطة — ناقصة عناصر' : 'إجابة ضعيفة — راجع السؤال تاني';
+    var coveredHtml = r.covered.length
+      ? '<div class="eval-head">العناصر اللي غطيتها (' + r.covered.length + ' من ' + r.total + ')</div>' +
+        '<ul class="kp-list ok">' + r.covered.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'
+      : '';
+    var missingHtml = r.missing.length
+      ? '<div class="eval-head">عناصر ناقصة في إجابتك (' + r.missing.length + ')</div>' +
+        '<ul class="kp-list miss">' + r.missing.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'
+      : '<div class="eval-head ok">غطيت كل عناصر الإجابة النموذجية</div>';
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="eval-top"><div class="eval-score">' + r.score + '<small>/' + r.max + '</small></div>' +
+      '<div class="eval-band">' + esc(band) + ' · ' + pct + '% من العناصر</div></div>' +
+      (r.short ? '<div class="eval-empty">إجابتك قصيرة جدًا — اكتب شرحًا أوضح.</div>' : '') +
+      coveredHtml + missingHtml +
+      '<div class="eval-foot">تقييم تقديري بالكلمات المفتاحية — مش درجة رسمية، وأ/ عمرو يقدر يعدّله.</div>';
+  }
+
+  function saveEssayResult(btn) {
+    var msg = document.getElementById('essaySaveMsg');
+    var tok = studentToken();
+    if (!tok) { if (msg) msg.textContent = 'لازم تدخل بكود الطالب الأول.'; return; }
+    var items = essayItems();
+    if (!items.length) { if (msg) msg.textContent = 'اكتب إجابة سؤال واحد على الأقل.'; return; }
+    btn.disabled = true;
+    if (msg) msg.textContent = 'بيتحفظ…';
+    apiPost('/result/save', {
+      token: tok, grade: essayCtx.grade, type: essayCtx.type, idx: essayCtx.idx,
+      title: essayCtx.title, essays: items
+    }).then(function (d) {
+      btn.disabled = false;
+      if (d && d.ok) {
+        if (msg) msg.innerHTML = 'اتحفظت عند أ/ عمرو. تقييمك التقديري في المقالي: <b>' + d.result.essay.score + ' من ' + d.result.essay.max + '</b> — <a href="#/myresults">شوف نتايجي</a>';
+      } else if (msg) msg.textContent = 'مش قادر أحفظ دلوقتي. جرّب تاني.';
+    }).catch(function () {
+      btn.disabled = false;
+      if (msg) msg.textContent = 'مشكلة في الشبكة — جرّب تاني.';
+    });
+  }
+
+  function viewMyResults() {
+    setActiveTab('');
+    var tok = studentToken();
+    var inner = '<div class="notice">بيحمّل…</div>';
+    if (tok) {
+      apiFetch('/results/mine?t=' + encodeURIComponent(tok))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var box = document.getElementById('myResults');
+          if (!box) return;
+          if (!d || !d.ok) { box.innerHTML = '<div class="notice">مش قادر أجيب نتايجك دلوقتي — جرّب تحديث الصفحة.</div>'; return; }
+          if (!d.results.length) { box.innerHTML = '<div class="notice">مفيش محاولات مسجلة لسه. ابدأ من تبويب الامتحانات.</div>'; return; }
+          box.innerHTML = d.results.map(function (r) {
+            var mcq = (r.mcq && r.mcq.total) ? (r.mcq.score + '/' + r.mcq.total) : null;
+            var ess = r.essay ? (r.essay.score + '/' + r.essay.max) : null;
+            return '<div class="card result-row"><b>' + esc(r.title) + '</b>' +
+              '<div class="row-sub">' + esc(fmtWhen(r.ts)) + '</div>' +
+              '<div class="rrow">' +
+                (mcq ? '<span>اختيار: <b>' + mcq + '</b></span>' : '') +
+                (ess ? '<span>مقالي (تقديري): <b>' + ess + '</b></span>' : '') +
+                '<span>الكل: <b>' + r.final.score + '/' + r.final.total + '</b></span>' +
+              '</div></div>';
+          }).join('');
+        })
+        .catch(function () {
+          var box = document.getElementById('myResults');
+          if (box) box.innerHTML = '<div class="notice">مشكلة في الشبكة — جرّب تحديث الصفحة.</div>';
+        });
+    } else {
+      inner = '<div class="notice">ادخل بكود الطالب عشان تشوف نتايجك.</div>';
+    }
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="page-head"><p class="eyebrow">نتايجي</p><h1>محاولاتي</h1>' +
+      '<p class="meta">كل محاولة بتتحفظ عند أ/ عمرو، وبتفضل على جهازك كمان.</p></div>' +
+      '<div id="myResults">' + inner + '</div>' + footer();
+  }
+
   function viewQuiz() {
     setActiveTab('exams');
     if (!quiz) return viewHome();
@@ -588,6 +762,7 @@
         '<div class="pct">' + pct + '%</div>' +
         '<div class="msg">' + esc(msg) + '</div>' +
         '</div>' +
+        savedNote() +
         (wrong ? '<div class="review"><h3>راجع الأسئلة دي</h3>' + wrong + '</div>' : '') +
         '<div style="display:flex;gap:9px;margin-top:14px">' +
           '<button class="btn" style="flex:1" data-act="quiz-restart">أعد الامتحان</button>' +
@@ -701,6 +876,8 @@
       html = (p[2] === 'exam')
         ? viewExamEssays(p[1], p[3], 'exam')
         : viewExamEssays(p[1], p[2]);
+    } else if (view === 'myresults') {
+      html = viewMyResults();
     } else if (view === 'exams') {
       html = viewExams();
     } else if (view === 'bank') {
@@ -747,6 +924,8 @@
       else { box.setAttribute('hidden', ''); btn.textContent = 'اعرض الإجابة النموذجية'; }
       return;
     }
+    if (act === 'essay-eval') { evalEssay(btn); return; }
+    if (act === 'essay-save') { saveEssayResult(btn); return; }
     if (!quiz) return;
     if (act === 'quiz-answer') {
       if (quiz.answers.length > quiz.i) return;
@@ -765,6 +944,7 @@
         score: correct, total: quiz.questions.length,
         when: 'آخر محاولة: ' + d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
       });
+      saveQuizResult();
       render();
       return;
     }

@@ -12,17 +12,17 @@ header{background:var(--p);color:#fff;padding:14px 18px;display:flex;align-items
 header img{height:34px}
 header h1{font-size:17px;margin:0;font-weight:800}
 header span{font-size:12px;color:#E7C77A;display:block}
-main{max-width:760px;margin:0 auto;padding:18px}
+main{max-width:900px;margin:0 auto;padding:18px}
 .card{background:#fff;border:1px solid #e8dfcd;border-radius:14px;padding:16px;margin-bottom:16px}
 label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
-input{width:100%;padding:12px 14px;border:1px solid #d9cdb6;border-radius:10px;font:600 15px/1.2 "Cairo",sans-serif;background:#fff}
+input,select{width:100%;padding:12px 14px;border:1px solid #d9cdb6;border-radius:10px;font:600 15px/1.2 "Cairo",sans-serif;background:#fff}
 button{cursor:pointer;border:0;border-radius:10px;font:800 14px/1 "Cairo",sans-serif;padding:12px 16px}
 .primary{background:var(--g);color:#2a1140;width:100%;margin-top:10px}
 .ghost{background:#f1e9db;color:#3B1350}
 .danger{background:#f7dcdc;color:#8a1c1c}
 .mini{padding:8px 10px;font-size:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:9px 6px;text-align:right;border-bottom:1px solid #eee3d1}
+th,td{padding:9px 6px;text-align:right;border-bottom:1px solid #eee3d1;vertical-align:top}
 th{color:#6b5a7a;font-size:12px}
 code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monospace;direction:ltr;display:inline-block}
 .ok{color:#1c6b3a}.off{color:#8a1c1c}
@@ -30,12 +30,26 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
 .hidden{display:none}
 .newcode{margin-top:12px;background:#eef8f1;border:1px solid #bfe3cb;border-radius:12px;padding:12px}
 .newcode b{display:block;font-size:13px;margin-bottom:6px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{background:#efe6d6;color:#3B1350;flex:1;min-width:120px}
+.tabs button.on{background:var(--p);color:#fff}
+.pill{display:inline-block;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:#f1e9db;color:#5b4a6b}
+.pill.ok{background:#e6f5ea;color:#1c6b3a}
+.pill.wait{background:#fff3d6;color:#8a6410}
+.pill.no{background:#f7dcdc;color:#8a1c1c}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:6px}
+.stat{background:#faf6ee;border:1px solid #eee3d1;border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:20px;color:var(--p)}
+.stat span{font-size:12px;color:#6b5a7a}
+.reqmsg{font-size:12px;color:#6b5a7a;max-width:220px;line-height:1.6}
+.editrow input{width:74px;padding:6px 8px;font-size:13px;display:inline-block}
+.tbl-wrap{overflow-x:auto}
 </style>
 </head>
 <body>
 <header>
   <img src="assets/logo.png" alt="">
-  <div><h1>لوحة إدارة الطلبة</h1><span>تعلم التاريخ الوطني ببساطة — أ/ عمرو أحمد صقر</span></div>
+  <div><h1>لوحة إدارة المنصة</h1><span>تعلم التاريخ الوطني ببساطة — أ/ عمرو أحمد صقر</span></div>
 </header>
 <main>
   <div class="card hidden" id="setupCard">
@@ -50,6 +64,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     <input id="adminKey" type="password" placeholder="اكتب المفتاح الخاص بك">
     <button class="primary" id="saveKey">دخول</button>
   </div>
+
   <div id="panel" class="hidden">
     <div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between">
       <div>
@@ -58,27 +73,75 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       </div>
       <button class="primary" id="openApp" style="width:auto;margin-top:0;padding:13px 22px">افتح التطبيق ›</button>
     </div>
-    <div class="card">
-      <label for="stName">اسم الطالب</label>
-      <input id="stName" type="text" placeholder="مثال: أحمد محمد علي">
-      <button class="primary" id="addBtn">اعمل كود جديد</button>
-      <div class="newcode hidden" id="newBox">
-        <b>الكود الجاهز — ابعته للطالب على الواتساب:</b>
-        <code id="newCode"></code>
-        <button class="ghost mini" id="copyNew" style="margin-inline-start:8px">نسخ</button>
-      </div>
+
+    <div class="tabs">
+      <button data-tab="students" class="on">الطلبة</button>
+      <button data-tab="results">النتايج</button>
+      <button data-tab="requests">طلبات الأكواد</button>
     </div>
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <b style="font-size:14px">الطلبة</b>
-        <button class="ghost mini" id="refresh">تحديث</button>
+
+    <section id="tab-students">
+      <div class="card">
+        <label for="stName">اسم الطالب</label>
+        <input id="stName" type="text" placeholder="مثال: أحمد محمد علي">
+        <button class="primary" id="addBtn">اعمل كود جديد</button>
+        <div class="newcode hidden" id="newBox">
+          <b>الكود الجاهز — ابعته للطالب:</b>
+          <code id="newCode"></code>
+          <button class="ghost mini" id="copyNew" style="margin-inline-start:8px">نسخ</button>
+        </div>
       </div>
-      <table>
-        <thead><tr><th>الاسم</th><th>الكود</th><th>الحالة</th><th>دخول</th><th></th></tr></thead>
-        <tbody id="rows"><tr><td colspan="5" class="hint">مفيش طلبة لسه.</td></tr></tbody>
-      </table>
-    </div>
-    <p class="hint">لو طالب قال الكود مش شغال: اضغط «إيقاف» وبعدها «تشغيل»، أو اعمل له كود جديد. الكود الموقوف مش بيفتح التطبيق.</p>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">الطلبة</b>
+          <button class="ghost mini" id="refresh">تحديث</button>
+        </div>
+        <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>الاسم</th><th>الكود</th><th>الحالة</th><th>دخول</th><th></th></tr></thead>
+          <tbody id="rows"><tr><td colspan="5" class="hint">مفيش طلبة لسه.</td></tr></tbody>
+        </table>
+        </div>
+      </div>
+      <p class="hint">لو طالب قال الكود مش شغال: اضغط «إيقاف» وبعدها «تشغيل»، أو اعمل له كود جديد. الكود الموقوف مش بيفتح التطبيق.</p>
+    </section>
+
+    <section id="tab-results" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <b style="font-size:14px">تقرير سريع</b>
+          <button class="ghost mini" id="refreshResults">تحديث</button>
+        </div>
+        <div class="stats" id="statBox"><div class="hint">مفيش محاولات لسه.</div></div>
+        <div id="perExam" class="hint"></div>
+      </div>
+      <div class="card">
+        <b style="font-size:14px">نتايج الطلبة</b>
+        <div class="tbl-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr><th>الطالب</th><th>الامتحان</th><th>التاريخ</th><th>اختيار</th><th>مقالي</th><th>الكل</th><th></th></tr></thead>
+          <tbody id="resRows"><tr><td colspan="7" class="hint">مفيش محاولات لسه.</td></tr></tbody>
+        </table>
+        </div>
+        <p class="hint">درجة المقالي تقييم تقديري بالكلمات المفتاحية — تقدر تعدّلها من «تعديل». تعديلك هو اللي بيتحفظ ويتحسب في «الكل».</p>
+      </div>
+    </section>
+
+    <section id="tab-requests" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">طلبات الأكواد</b>
+          <button class="ghost mini" id="refreshRequests">تحديث</button>
+        </div>
+        <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>الاسم</th><th>الموبايل</th><th>الصف</th><th>التاريخ</th><th>الحالة</th><th>الكود</th><th></th></tr></thead>
+          <tbody id="reqRows"><tr><td colspan="7" class="hint">مفيش طلبات لسه.</td></tr></tbody>
+        </table>
+        </div>
+        <p class="hint">«اصدر كود» بيعمل للطالب كود ويفعّله على طول، ويظهر للطالب في «شوف حالة الطلب» برقم موبايله.</p>
+      </div>
+    </section>
   </div>
 </main>
 <script>
@@ -91,6 +154,8 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   var loginCard=document.getElementById('loginCard');
   var panel=document.getElementById('panel');
   var rows=document.getElementById('rows');
+  var resRows=document.getElementById('resRows');
+  var reqRows=document.getElementById('reqRows');
   function getKey(){ try{ return localStorage.getItem(K)||''; }catch(e){ return ''; } }
   function setKey(v){ try{ localStorage.setItem(K,v); }catch(e){} }
   function call(action, extra){
@@ -99,7 +164,10 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
-  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); }
+  function pct(a,b){ return b? Math.round(a/b*100) : 0; }
+  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); }
+
+  /* ---------- الطلبة ---------- */
   function load(){
     rows.innerHTML='<tr><td colspan="5" class="hint">بيحمّل…</td></tr>';
     call('list').then(function(d){
@@ -115,6 +183,101 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       }).join('');
     }).catch(function(){ rows.innerHTML='<tr><td colspan="5" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
   }
+
+  /* ---------- النتايج ---------- */
+  var RESULTS=[];
+  function loadResults(){
+    resRows.innerHTML='<tr><td colspan="7" class="hint">بيحمّل…</td></tr>';
+    call('results').then(function(d){
+      if(!d.ok){ resRows.innerHTML='<tr><td colspan="7" class="hint off">المفتاح مش صح.</td></tr>'; return; }
+      RESULTS=d.results||[];
+      renderResults();
+    }).catch(function(){ resRows.innerHTML='<tr><td colspan="7" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
+  }
+  function renderResults(){
+    var statBox=document.getElementById('statBox'), perExam=document.getElementById('perExam');
+    if(!RESULTS.length){
+      statBox.innerHTML='<div class="hint">مفيش محاولات لسه.</div>';
+      perExam.textContent='';
+      resRows.innerHTML='<tr><td colspan="7" class="hint">مفيش محاولات لسه.</td></tr>';
+      return;
+    }
+    var pcts=RESULTS.filter(function(r){return r.final && r.final.total;}).map(function(r){ return pct(r.final.score,r.final.total); });
+    var avg=pcts.length? Math.round(pcts.reduce(function(a,b){return a+b;},0)/pcts.length):0;
+    var max=pcts.length? Math.max.apply(null,pcts):0;
+    var min=pcts.length? Math.min.apply(null,pcts):0;
+    var students={}; RESULTS.forEach(function(r){ students[r.sid]=1; });
+    statBox.innerHTML=
+      '<div class="stat"><b>'+RESULTS.length+'</b><span>محاولة</span></div>'+
+      '<div class="stat"><b>'+Object.keys(students).length+'</b><span>طالب امتحن</span></div>'+
+      '<div class="stat"><b>'+avg+'%</b><span>متوسط الدرجات</span></div>'+
+      '<div class="stat"><b>'+max+'%</b><span>أعلى نتيجة</span></div>'+
+      '<div class="stat"><b>'+min+'%</b><span>أقل نتيجة</span></div>';
+    var byExam={};
+    RESULTS.forEach(function(r){
+      var k=r.title||'—';
+      if(!byExam[k]) byExam[k]={n:0,sum:0,c:0};
+      byExam[k].n++; byExam[k].sum+=pct(r.final.score,r.final.total); byExam[k].c++;
+    });
+    perExam.innerHTML='<div style="margin-top:10px;font-weight:800;color:#3B1350">المحاولات لكل امتحان</div>'+
+      Object.keys(byExam).map(function(k){
+        var o=byExam[k];
+        return '<div style="font-size:12.5px;padding:3px 0">'+esc(k)+': <b>'+o.n+'</b> محاولة — متوسط '+Math.round(o.sum/o.c)+'%</div>';
+      }).join('');
+    resRows.innerHTML=RESULTS.map(function(r){
+      var mcq=(r.mcq&&r.mcq.total)? (r.mcq.score+'/'+r.mcq.total) : '—';
+      var ess=r.essay? (r.essay.score+'/'+r.essay.max) : '—';
+      var ed=r.edited? ' <span class="pill">معدّل</span>':'';
+      return '<tr data-id="'+esc(r.id)+'">'+
+        '<td>'+esc(r.name)+'</td>'+
+        '<td>'+esc(r.title)+'</td>'+
+        '<td class="hint">'+fmt(r.ts)+'</td>'+
+        '<td>'+mcq+'</td>'+
+        '<td>'+ess+ed+'</td>'+
+        '<td><b>'+r.final.score+'/'+r.final.total+'</b></td>'+
+        '<td style="white-space:nowrap">'+
+          (r.essay?'<button class="ghost mini" data-act="edit" data-id="'+esc(r.id)+'">تعديل</button> ':'')+
+          '<button class="danger mini" data-act="delres" data-id="'+esc(r.id)+'">حذف</button>'+
+        '</td></tr>';
+    }).join('');
+  }
+
+  /* ---------- الطلبات ---------- */
+  var REQUESTS=[];
+  function loadRequests(){
+    reqRows.innerHTML='<tr><td colspan="7" class="hint">بيحمّل…</td></tr>';
+    call('requests').then(function(d){
+      if(!d.ok){ reqRows.innerHTML='<tr><td colspan="7" class="hint off">المفتاح مش صح.</td></tr>'; return; }
+      REQUESTS=d.requests||[];
+      if(!REQUESTS.length){ reqRows.innerHTML='<tr><td colspan="7" class="hint">مفيش طلبات لسه.</td></tr>'; return; }
+      reqRows.innerHTML=REQUESTS.map(function(q){
+        var pill=q.status==='issued'?'<span class="pill ok">تم الإصدار</span>':(q.status==='rejected'?'<span class="pill no">مرفوض</span>':'<span class="pill wait">مستني</span>');
+        var acts=q.code? '<button class="ghost mini" data-act="copycode" data-code="'+esc(q.code)+'">نسخ الكود</button>'
+          : '<button class="ghost mini" data-act="issue" data-id="'+esc(q.id)+'">اصدر كود</button> <button class="danger mini" data-act="reject" data-id="'+esc(q.id)+'">رفض</button>';
+        return '<tr data-id="'+esc(q.id)+'">'+
+          '<td>'+esc(q.name)+(q.message?'<div class="reqmsg">'+esc(q.message)+'</div>':'')+'</td>'+
+          '<td><code>'+esc(q.phone)+'</code></td>'+
+          '<td class="hint">'+esc(q.grade)+'</td>'+
+          '<td class="hint">'+fmt(q.ts)+'</td>'+
+          '<td>'+pill+'</td>'+
+          '<td>'+(q.code?'<code>'+esc(q.code)+'</code>':'—')+'</td>'+
+          '<td style="white-space:nowrap">'+acts+'</td></tr>';
+      }).join('');
+    }).catch(function(){ reqRows.innerHTML='<tr><td colspan="7" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
+  }
+
+  /* ---------- أحداث ---------- */
+  document.querySelector('.tabs').addEventListener('click', function(e){
+    var b=e.target.closest('button[data-tab]'); if(!b) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    ['students','results','requests'].forEach(function(t){
+      document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab);
+    });
+    if(b.dataset.tab==='results') loadResults();
+    if(b.dataset.tab==='requests') loadRequests();
+  });
+
   document.getElementById('doSetup').addEventListener('click', function(){
     var a=document.getElementById('newKey').value||'', b=document.getElementById('newKey2').value||'';
     if(a.length<8){ alert('المفتاح لازم 8 حروف أو أرقام على الأقل'); return; }
@@ -153,6 +316,8 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       .catch(function(){ btn.disabled=false; btn.textContent='افتح التطبيق ›'; alert('مش قادر أوصل للسيرفر.'); });
   });
   document.getElementById('refresh').addEventListener('click', load);
+  document.getElementById('refreshResults').addEventListener('click', loadResults);
+  document.getElementById('refreshRequests').addEventListener('click', loadRequests);
   document.getElementById('addBtn').addEventListener('click', function(){
     var name=(document.getElementById('stName').value||'').trim();
     if(!name){ alert('اكتب اسم الطالب'); return; }
@@ -174,6 +339,43 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(act==='delete' && !confirm('تحذف الطالب خالص؟')) return;
     call(act,{id:id}).then(load);
   });
+  resRows.addEventListener('click', function(e){
+    var b=e.target.closest('button[data-act]'); if(!b) return;
+    var act=b.getAttribute('data-act'), id=b.getAttribute('data-id');
+    var r=RESULTS.filter(function(x){return x.id===id;})[0];
+    if(act==='edit'){
+      if(!r || !r.essay) return;
+      var v=prompt('درجة المقالي للطالب '+r.name+' (من '+r.essay.max+'):', r.essay.score);
+      if(v===null) return;
+      var num=parseFloat(v);
+      if(isNaN(num)||num<0||num>r.essay.max){ alert('اكتب رقم من 0 لـ '+r.essay.max); return; }
+      call('result/update',{id:id, essayScore:num}).then(function(){ loadResults(); });
+      return;
+    }
+    if(act==='delres'){
+      if(!confirm('تحذف المحاولة دي خالص؟')) return;
+      call('result/delete',{id:id}).then(function(){ loadResults(); });
+    }
+  });
+  reqRows.addEventListener('click', function(e){
+    var b=e.target.closest('button[data-act]'); if(!b) return;
+    var act=b.getAttribute('data-act');
+    if(act==='copycode'){ if(navigator.clipboard) navigator.clipboard.writeText(b.getAttribute('data-code')); return; }
+    var id=b.getAttribute('data-id');
+    if(act==='issue'){
+      b.disabled=true; b.textContent='بيصدر…';
+      call('request/issue',{id:id}).then(function(d){
+        if(d && d.ok){ loadRequests(); load(); alert('الكود: '+d.request.code+'\nالطالب: '+d.request.name); }
+        else { alert('حصلت مشكلة: '+((d&&d.error)||'')); loadRequests(); }
+      }).catch(function(){ b.disabled=false; b.textContent='اصدر كود'; alert('مش قادر أوصل للسيرفر.'); });
+      return;
+    }
+    if(act==='reject'){
+      if(!confirm('ترفض الطلب؟')) return;
+      call('request/reject',{id:id}).then(function(){ loadRequests(); });
+    }
+  });
+
   apiFetch('/admin/status').then(function(r){return r.json();}).then(function(d){
     if(d && d.needsSetup){ setupCard.classList.remove('hidden'); }
     else if(getKey()){ afterKey(); }

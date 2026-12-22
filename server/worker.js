@@ -1,0 +1,389 @@
+/* تعلم التاريخ الوطني ببساطة — الخادم (Cloudflare Worker)
+ * بوابة الطالب + نتايج الطلبة + طلبات الأكواد + لوحة الإدارة.
+ * الأسرار: STUDENTS (KV) / SIGNING_KEY / ADMIN_KEY — تتضبط من Cloudflare، مش هنا.
+ * مفتاح إجابات الاختيار من متعدد مبني من data.js (server/build.js) عشان التصحيح يحصل على السيرفر.
+ */
+const ALLOWED = [
+  'https://nowaytosakr-glitch.github.io',
+  'https://tarikh-bbsata.pages.dev',
+  'https://tarikh-bbsata.netlify.app',
+  'https://tarikh-bbsata.surge.sh'
+];
+const KEYS = {"g1|lesson|0":"110002131132","g1|lesson|1":"312022332320","g1|lesson|2":"331032330302","g1|lesson|3":"131012320123","g1|lesson|4":"320233321031","g1|lesson|5":"010131022002","g1|lesson|6":"102132213232","g1|lesson|7":"213021313032","g1|lesson|8":"003101211123","g1|exam|0":"02300332333","g1|exam|1":"02123221223","g1|exam|2":"13323131121","g1|exam|3":"03232102310","g1|exam|4":"23002111001","g1|exam|5":"02222010010","g1|exam|6":"12111312222","g1|exam|7":"13112132110","g1|exam|8":"01300131013","g1|exam|9":"13330130203","g1|exam|10":"12230132222","g1|exam|11":"20002330331","g1|exam|12":"23330231303","g1|exam|13":"32201201132","g2|lesson|0":"1010022101","g2|lesson|1":"0213010213","g2|lesson|2":"1130013012","g2|lesson|3":"3101321020","g2|lesson|4":"0303221021","g2|lesson|5":"0011011120","g2|lesson|6":"0220011123","g2|lesson|7":"1203331100","g2|lesson|8":"1221122312","g2|exam|0":"11301301230322011200112031"};
+
+function cors(o) {
+  const ok = ALLOWED.includes(o);
+  return {
+    'Access-Control-Allow-Origin': ok ? o : ALLOWED[0],
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin'
+  };
+}
+const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, h) });
+
+async function sha(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function hmac(payload, key) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(payload));
+  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64e(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+function genCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const b = crypto.getRandomValues(new Uint8Array(8));
+  let out = '';
+  for (let i = 0; i < 8; i++) { out += A[b[i] % A.length]; if (i === 3) out += '-'; }
+  return out;
+}
+function genTracking() {
+  const A = '0123456789';
+  const b = crypto.getRandomValues(new Uint8Array(6));
+  let out = '';
+  for (let i = 0; i < 6; i++) out += A[b[i] % 10];
+  return out;
+}
+async function makeToken(name, key, days, extra) {
+  const p = b64e(Object.assign({ n: name, e: Date.now() + (days || 180) * 86400000 }, extra || {}));
+  return p + '.' + (await hmac(p, key));
+}
+async function readToken(t, key) {
+  if (!t || t.indexOf('.') < 0) return null;
+  const [p, s] = t.split('.');
+  if ((await hmac(p, key)) !== s) return null;
+  try { const d = b64d(p); if (!d.e || d.e < Date.now()) return null; return d; } catch (e) { return null; }
+}
+function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
+function phoneKey(p) { return String(p || '').replace(/[^0-9]/g, '').slice(-10); }
+
+/* سجل محاولة على السيرفر. مفتاحه r:<studentId>:<ts> */
+function resultKey(sid, ts) { return 'r:' + sid + ':' + String(ts).padStart(15, '0'); }
+function publicResult(rec, isAdmin) {
+  const out = {
+    id: rec.id, sid: rec.sid, name: rec.name,
+    grade: rec.grade, type: rec.type, idx: rec.idx, title: rec.title,
+    mcq: rec.mcq, essay: rec.essay || null, final: rec.final,
+    ts: rec.ts, edited: rec.edited || null
+  };
+  if (isAdmin) {
+    out.answers = rec.answers || [];
+    out.essayTexts = rec.essayTexts || [];
+  }
+  return out;
+}
+function recompute(rec) {
+  const mcqScore = rec.mcq ? rec.mcq.score : 0;
+  const mcqTotal = rec.mcq ? rec.mcq.total : 0;
+  const essayScore = rec.essay ? rec.essay.score : 0;
+  const essayMax = rec.essay ? rec.essay.max : 0;
+  rec.final = { score: Math.round((mcqScore + essayScore) * 10) / 10, total: mcqTotal + essayMax };
+  return rec;
+}
+async function allResults(env) {
+  const out = [];
+  let cursor;
+  do {
+    const r = await env.STUDENTS.list({ prefix: 'r:', cursor: cursor });
+    for (const k of r.keys) {
+      const raw = await env.STUDENTS.get(k.name);
+      if (raw) { try { out.push(JSON.parse(raw)); } catch (e) {} }
+    }
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  out.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return out;
+}
+
+async function handle(req, env) {
+  const url = new URL(req.url);
+  const H = cors(req.headers.get('Origin') || '');
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
+  if (url.pathname === '/health') return json({ ok: true, v: 2 }, 200, H);
+  let body = {};
+  if (req.method === 'POST') { try { body = await req.json(); } catch (e) { body = {}; } }
+
+  /* ---------------- بوابة الطالب ---------------- */
+  if (url.pathname === '/login') {
+    const code = String(body.code || '').trim().toUpperCase();
+    if (!code) return json({ ok: false, error: 'empty' }, 400, H);
+    const id = await env.STUDENTS.get('c:' + (await sha(code)));
+    if (!id) return json({ ok: false, error: 'invalid' }, 401, H);
+    const rec = JSON.parse((await env.STUDENTS.get('s:' + id)) || '{}');
+    if (!rec.active) return json({ ok: false, error: 'revoked' }, 403, H);
+    rec.lastLogin = Date.now(); rec.logins = (rec.logins || 0) + 1;
+    await env.STUDENTS.put('s:' + id, JSON.stringify(rec));
+    const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id });
+    return json({ ok: true, name: rec.name, token: token }, 200, H);
+  }
+
+  if (url.pathname === '/verify') {
+    const d = await readToken(url.searchParams.get('t'), env.SIGNING_KEY);
+    if (!d) return json({ ok: false }, 401, H);
+    if (d.r === 'owner') {
+      const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
+      const want = (await sha('owner:' + eff)).slice(0, 16);
+      if (!eff || d.k !== want) return json({ ok: false }, 401, H);
+      return json({ ok: true, name: 'المالك', owner: true }, 200, H);
+    }
+    if (!d.i) return json({ ok: false }, 401, H);
+    const rec = JSON.parse((await env.STUDENTS.get('s:' + d.i)) || 'null');
+    if (!rec || !rec.active) return json({ ok: false }, 401, H);
+    return json({ ok: true, name: rec.name }, 200, H);
+  }
+
+  if (url.pathname === '/owner') {
+    const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
+    if (!eff || String(body.key || '') !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
+    const kh = (await sha('owner:' + eff)).slice(0, 16);
+    const token = await makeToken('المالك', env.SIGNING_KEY, 400, { r: 'owner', k: kh });
+    return json({ ok: true, name: 'المالك', owner: true, token: token }, 200, H);
+  }
+
+  /* ---------------- نتايج الطالب (من التوكن بس) ---------------- */
+  if (url.pathname === '/result/save') {
+    const d = await readToken(body.token, env.SIGNING_KEY);
+    if (!d || !d.i || d.r === 'owner') return json({ ok: false, error: 'auth' }, 401, H);
+    const srec = JSON.parse((await env.STUDENTS.get('s:' + d.i)) || 'null');
+    if (!srec || !srec.active) return json({ ok: false, error: 'auth' }, 401, H);
+    const grade = body.grade === 'g2' ? 'g2' : 'g1';
+    const type = body.type === 'exam' ? 'exam' : 'lesson';
+    const idx = parseInt(body.idx, 10);
+    if (!(idx >= 0)) return json({ ok: false, error: 'bad_idx' }, 400, H);
+    const quizKey = grade + '|' + type + '|' + idx;
+    const key = KEYS[quizKey];
+    const chosen = Array.isArray(body.chosen) ? body.chosen.map(x => parseInt(x, 10)) : null;
+    const total = key ? key.length : 0;
+    let score = 0;
+    const answers = [];
+    if (chosen) {
+      if (!key) return json({ ok: false, error: 'unknown_quiz' }, 400, H);
+      if (chosen.length !== total) return json({ ok: false, error: 'bad_length', expected: total }, 400, H);
+      for (let i = 0; i < total; i++) {
+        const c = parseInt(key[i], 10);
+        const a = chosen[i];
+        if (a === c) score++;
+        answers.push({ n: i + 1, chosen: a, correct: c });
+      }
+    }
+    const essays = Array.isArray(body.essays) ? body.essays.slice(0, 40) : [];
+    if (!chosen && !essays.length) return json({ ok: false, error: 'empty' }, 400, H);
+    let essay = null;
+    const essayTexts = [];
+    if (essays.length) {
+      let s = 0, max = 0;
+      for (const e of essays) {
+        const mx = Math.max(0, Math.min(20, parseFloat(e.max) || 0));
+        const sc = Math.max(0, Math.min(mx, parseFloat(e.score) || 0));
+        s += sc; max += mx;
+        essayTexts.push({ qi: parseInt(e.qi, 10) || 0, text: clip(e.text, 2000), covered: parseInt(e.covered, 10) || 0, kp: parseInt(e.kp, 10) || 0 });
+      }
+      essay = { score: Math.round(s * 10) / 10, max: Math.round(max * 10) / 10, count: essays.length };
+    }
+    const ts = Date.now();
+    const rec = recompute({
+      id: 'res_' + ts.toString(36) + Math.random().toString(36).slice(2, 6),
+      sid: srec.id, name: srec.name,
+      grade: grade, type: type, idx: idx,
+      title: clip(body.title, 160) || (grade + ' ' + type + ' ' + idx),
+      mcq: chosen ? { score: score, total: total } : null,
+      essay: essay, answers: answers, essayTexts: essayTexts,
+      ts: ts, graded: 'server'
+    });
+    await env.STUDENTS.put(resultKey(srec.id, ts), JSON.stringify(rec));
+    return json({ ok: true, result: publicResult(rec, false) }, 200, H);
+  }
+
+  if (url.pathname === '/results/mine') {
+    const d = await readToken(url.searchParams.get('t'), env.SIGNING_KEY);
+    if (!d || !d.i || d.r === 'owner') return json({ ok: false, error: 'auth' }, 401, H);
+    const out = [];
+    let cursor;
+    do {
+      const r = await env.STUDENTS.list({ prefix: 'r:' + d.i + ':', cursor: cursor });
+      for (const k of r.keys) {
+        const raw = await env.STUDENTS.get(k.name);
+        if (raw) { try { out.push(publicResult(JSON.parse(raw), false)); } catch (e) {} }
+      }
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    out.sort((a, b) => b.ts - a.ts);
+    return json({ ok: true, results: out.slice(0, 100) }, 200, H);
+  }
+
+  /* ---------------- طلبات الأكواد (عامة، محدودة المعدل) ---------------- */
+  if (url.pathname === '/request/create') {
+    const ip = req.headers.get('CF-Connecting-IP') || 'na';
+    const bucket = 'rl:req:' + ip + ':' + Math.floor(Date.now() / 600000);
+    const n = parseInt((await env.STUDENTS.get(bucket)) || '0', 10);
+    if (n >= 6) return json({ ok: false, error: 'too_many' }, 429, H);
+    await env.STUDENTS.put(bucket, String(n + 1), { expirationTtl: 900 });
+    const name = clip(body.name, 80).trim();
+    const phone = phoneKey(body.phone);
+    const grade = clip(body.grade, 40).trim();
+    const msg = clip(body.message, 400).trim();
+    if (name.length < 3) return json({ ok: false, error: 'name' }, 400, H);
+    if (phone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
+    if (!grade) return json({ ok: false, error: 'grade' }, 400, H);
+    const ts = Date.now();
+    const id = 'q_' + ts.toString(36) + Math.random().toString(36).slice(2, 6);
+    const tracking = genTracking();
+    const rec = { id: id, name: name, phone: phone, grade: grade, message: msg, status: 'pending', tracking: tracking, ts: ts };
+    await env.STUDENTS.put('q:' + id, JSON.stringify(rec));
+    await env.STUDENTS.put('t:' + tracking, id);
+    return json({ ok: true, id: id, tracking: tracking }, 200, H);
+  }
+
+  if (url.pathname === '/request/status') {
+    let id = String(body.id || '').trim();
+    const trk = String(body.tracking || '').replace(/[^0-9]/g, '');
+    if (!id && trk) id = (await env.STUDENTS.get('t:' + trk)) || '';
+    const phone = phoneKey(body.phone);
+    if (!id || phone.length < 10) return json({ ok: false, error: 'args' }, 400, H);
+    const raw = await env.STUDENTS.get('q:' + id);
+    if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+    const rec = JSON.parse(raw);
+    if (rec.phone !== phone) return json({ ok: false, error: 'notfound' }, 404, H);
+    return json({ ok: true, status: rec.status, name: rec.name, code: rec.code || null, ts: rec.ts, tracking: rec.tracking }, 200, H);
+  }
+
+  /* ---------------- الإدارة ---------------- */
+  if (url.pathname === '/admin/setup') {
+    const existing = await env.STUDENTS.get('cfg:adminkey');
+    if (existing) return json({ ok: false, error: 'already_set' }, 409, H);
+    const k = String(body.key || '').trim();
+    if (k.length < 8) return json({ ok: false, error: 'short' }, 400, H);
+    await env.STUDENTS.put('cfg:adminkey', k);
+    return json({ ok: true }, 200, H);
+  }
+  if (url.pathname === '/admin/status') {
+    const existing = await env.STUDENTS.get('cfg:adminkey');
+    return json({ ok: true, needsSetup: !existing }, 200, H);
+  }
+  if (url.pathname.indexOf('/admin/') === 0) {
+    const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
+    if (!eff || String(body.key || '') !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
+    const action = url.pathname.slice(7);
+    if (action === 'list') {
+      const out = [];
+      let cursor;
+      do {
+        const r = await env.STUDENTS.list({ prefix: 's:', cursor: cursor });
+        for (const k of r.keys) {
+          const rec = JSON.parse((await env.STUDENTS.get(k.name)) || '{}');
+          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null });
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      out.sort((a, b) => (b.created || 0) - (a.created || 0));
+      return json({ ok: true, students: out }, 200, H);
+    }
+    if (action === 'add') {
+      const name = String(body.name || '').trim();
+      if (!name) return json({ ok: false, error: 'name_required' }, 400, H);
+      let code = String(body.code || '').trim().toUpperCase();
+      if (!code) { do { code = genCode(); } while (await env.STUDENTS.get('c:' + (await sha(code)))); }
+      const id = crypto.randomUUID();
+      const rec = { id, name, code, active: true, created: Date.now(), logins: 0 };
+      await env.STUDENTS.put('s:' + id, JSON.stringify(rec));
+      await env.STUDENTS.put('c:' + (await sha(code)), id);
+      return json({ ok: true, student: rec }, 200, H);
+    }
+    if (action === 'revoke' || action === 'restore') {
+      const id = String(body.id || '');
+      const raw = await env.STUDENTS.get('s:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const rec = JSON.parse(raw);
+      rec.active = action === 'restore';
+      await env.STUDENTS.put('s:' + id, JSON.stringify(rec));
+      return json({ ok: true, student: rec }, 200, H);
+    }
+    if (action === 'delete') {
+      const id = String(body.id || '');
+      const raw = await env.STUDENTS.get('s:' + id);
+      if (raw) {
+        const rec = JSON.parse(raw);
+        if (rec.code) await env.STUDENTS.delete('c:' + (await sha(rec.code)));
+        await env.STUDENTS.delete('s:' + id);
+      }
+      return json({ ok: true }, 200, H);
+    }
+    if (action === 'results') {
+      const all = await allResults(env);
+      return json({ ok: true, results: all.map(r => publicResult(r, true)), count: all.length }, 200, H);
+    }
+    if (action === 'result/update') {
+      const id = String(body.id || '');
+      if (!id) return json({ ok: false, error: 'id' }, 400, H);
+      const list = await allResults(env);
+      const rec = list.find(r => r.id === id);
+      if (!rec) return json({ ok: false, error: 'notfound' }, 404, H);
+      if (rec.essay) {
+        const mx = rec.essay.max;
+        const v = Math.max(0, Math.min(mx, parseFloat(body.essayScore)));
+        if (!isNaN(v)) rec.essay.score = Math.round(v * 10) / 10;
+      }
+      rec.edited = { at: Date.now(), by: 'owner' };
+      recompute(rec);
+      await env.STUDENTS.put(resultKey(rec.sid, rec.ts), JSON.stringify(rec));
+      return json({ ok: true, result: publicResult(rec, true) }, 200, H);
+    }
+    if (action === 'result/delete') {
+      const id = String(body.id || '');
+      const list = await allResults(env);
+      const rec = list.find(r => r.id === id);
+      if (!rec) return json({ ok: false, error: 'notfound' }, 404, H);
+      await env.STUDENTS.delete(resultKey(rec.sid, rec.ts));
+      return json({ ok: true }, 200, H);
+    }
+    if (action === 'requests') {
+      const out = [];
+      let cursor;
+      do {
+        const r = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+        for (const k of r.keys) {
+          const raw = await env.STUDENTS.get(k.name);
+          if (raw) { try { out.push(JSON.parse(raw)); } catch (e) {} }
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      out.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return json({ ok: true, requests: out }, 200, H);
+    }
+    if (action === 'request/issue') {
+      const id = String(body.id || '');
+      const raw = await env.STUDENTS.get('q:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const qrec = JSON.parse(raw);
+      if (qrec.code) return json({ ok: true, request: qrec });
+      const name = qrec.name;
+      let code = genCode();
+      let guard = 0;
+      while (await env.STUDENTS.get('c:' + (await sha(code))) && guard++ < 5) code = genCode();
+      const sid = crypto.randomUUID();
+      const srec = { id: sid, name: name, code: code, active: true, created: Date.now(), logins: 0, phone: qrec.phone, grade: qrec.grade };
+      await env.STUDENTS.put('s:' + sid, JSON.stringify(srec));
+      await env.STUDENTS.put('c:' + (await sha(code)), sid);
+      qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid; qrec.issuedAt = Date.now();
+      await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+      return json({ ok: true, request: qrec, student: srec }, 200, H);
+    }
+    if (action === 'request/reject') {
+      const id = String(body.id || '');
+      const raw = await env.STUDENTS.get('q:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const qrec = JSON.parse(raw);
+      qrec.status = 'rejected'; qrec.issuedAt = Date.now();
+      await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+      return json({ ok: true, request: qrec }, 200, H);
+    }
+    return json({ ok: false, error: 'unknown_action' }, 404, H);
+  }
+  return json({ ok: false, error: 'notfound' }, 404, H);
+}
+
+addEventListener('fetch', function (event) { event.respondWith(handle(event.request, { STUDENTS: STUDENTS, SIGNING_KEY: SIGNING_KEY, ADMIN_KEY: ADMIN_KEY })); });

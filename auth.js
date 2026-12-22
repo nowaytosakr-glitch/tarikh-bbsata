@@ -36,6 +36,21 @@
       'border:1px solid rgba(226,190,110,.35);border-radius:16px;padding:14px}',
       '#authGate .obox.on{display:block}',
       '#authGate .obox input{letter-spacing:0;direction:ltr;font-size:15px}',
+      '#authGate .req{margin-top:14px;font-size:13px}',
+      '#authGate .req a{color:#E7C77A;text-decoration:underline;cursor:pointer}',
+      '#authGate .reqbox{display:none;width:100%;max-width:380px;margin-top:10px;background:rgba(255,255,255,.07);border:1px solid rgba(226,190,110,.35);border-radius:16px;padding:14px;text-align:right;max-height:58vh;overflow:auto}',
+      '#authGate .reqbox.on{display:block}',
+      '#authGate .reqbox h3{font-size:14px;margin:0 0 4px;color:#fff}',
+      '#authGate .reqbox p.h{margin:0 0 10px;font-size:12px;color:rgba(255,255,255,.65);line-height:1.7}',
+      '#authGate .reqbox label{display:block;font-size:12px;margin:8px 0 4px;color:#E7C77A}',
+      '#authGate .reqbox input,#authGate .reqbox select,#authGate .reqbox textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(226,190,110,.45);background:rgba(0,0,0,.25);color:#fff;font:600 14px/1.4 "Cairo",sans-serif;letter-spacing:0;direction:rtl;text-align:right}',
+      '#authGate .reqbox textarea{min-height:56px;resize:vertical}',
+      '#authGate .reqbox button{width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:#B8862B;color:#2a1140;font:800 14px/1 "Cairo",sans-serif;cursor:pointer}',
+      '#authGate .reqbox .err{color:#ffb4b4;font-size:12.5px;margin-top:8px;min-height:16px}',
+      '#authGate .reqbox .ok{color:#B8E6C1;font-size:13px;margin-top:8px;line-height:1.9}',
+      '#authGate .reqbox .ok b{color:#fff}',
+      '#authGate .reqbox .sep{border-top:1px dashed rgba(226,190,110,.3);margin:14px 0 4px;padding-top:10px}',
+      '#authGate .reqbox .tiny{font-size:11.5px;color:rgba(255,255,255,.6);margin-top:6px;line-height:1.7}',
       'html.auth-locked body{overflow:hidden}'
     ].join('');
     document.head.appendChild(st);
@@ -63,6 +78,26 @@
       '<button id="authGo" type="button">دخول</button><div class="err" id="authErr"></div></div>' +
       '<div class="obox" id="ownerBox"><input id="ownerKey" type="password" placeholder="مفتاح الإدارة" style="letter-spacing:0">' +
       '<button id="ownerGo" type="button">دخول المالك</button><div class="err" id="ownerErr"></div></div>' +
+      '<div class="req"><a id="reqLink" role="button" tabindex="0">مش معاك كود؟ اطلب كود من أ/ عمرو</a></div>' +
+      '<div class="reqbox" id="reqBox">' +
+        '<h3>طلب كود دخول</h3>' +
+        '<p class="h">اكتب بياناتك، والطلب بيوصل لأ/ عمرو وهو اللي يصدر الكود ويرد عليك.</p>' +
+        '<label for="rqName">اسمك</label><input id="rqName" type="text" placeholder="الاسم بالكامل">' +
+        '<label for="rqPhone">رقم الموبايل</label><input id="rqPhone" type="tel" inputmode="numeric" placeholder="01xxxxxxxxx">' +
+        '<label for="rqGrade">الصف / المجموعة</label><select id="rqGrade">' +
+          '<option>أولى ثانوي</option><option>تانية ثانوي</option><option>ثالثة ثانوي</option><option>أخرى</option>' +
+        '</select>' +
+        '<label for="rqMsg">رسالة (اختياري)</label><textarea id="rqMsg" placeholder="لو عندك استفسار اكتبه"></textarea>' +
+        '<button id="rqGo" type="button">ابعت الطلب</button>' +
+        '<div class="err" id="rqErr"></div><div class="ok" id="rqDone"></div>' +
+        '<div class="sep"><h3>عندك طلب قديم؟</h3>' +
+          '<label for="stTrack">رقم الطلب</label><input id="stTrack" type="text" inputmode="numeric" placeholder="مثال: 482913">' +
+          '<label for="stPhone">رقم الموبايل اللي كتبته</label><input id="stPhone" type="tel" inputmode="numeric" placeholder="01xxxxxxxxx">' +
+          '<button id="stGo" type="button">شوف حالة الطلب</button>' +
+          '<div class="err" id="stErr"></div><div class="ok" id="stRes"></div>' +
+        '</div>' +
+        '<div class="tiny">الطلب بيتحفظ على سيرفر التطبيق، ومحدش يقدر يشوف طلبات غيره.</div>' +
+      '</div>' +
       '<div class="owner"><a id="ownerLink" role="button" tabindex="0">أنا المالك</a></div>' +
       '<div class="foot">واتساب: 01200964098</div>';
     document.body.appendChild(g);
@@ -83,6 +118,53 @@
     }
     btn.addEventListener('click', go);
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+
+    var rqLink = g.querySelector('#reqLink'), rqBox = g.querySelector('#reqBox');
+    rqLink.addEventListener('click', function (e) { e.preventDefault(); rqBox.classList.toggle('on'); });
+    function digits(v) { return String(v || '').replace(/[^0-9]/g, ''); }
+    var rqGo = g.querySelector('#rqGo'), rqErr = g.querySelector('#rqErr'), rqDone = g.querySelector('#rqDone');
+    rqGo.addEventListener('click', function () {
+      var name = (g.querySelector('#rqName').value || '').trim();
+      var phone = digits(g.querySelector('#rqPhone').value);
+      var grade = g.querySelector('#rqGrade').value;
+      var message = (g.querySelector('#rqMsg').value || '').trim();
+      rqErr.textContent = ''; rqDone.innerHTML = '';
+      if (name.length < 3) { rqErr.textContent = 'اكتب اسمك بالكامل'; return; }
+      if (phone.length < 10) { rqErr.textContent = 'اكتب رقم موبايل صحيح'; return; }
+      rqGo.disabled = true; rqErr.textContent = 'بيبعت…';
+      apiFetch('/request/create', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: name, phone: phone, grade: grade, message: message }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          rqGo.disabled = false; rqErr.textContent = '';
+          if (d && d.ok) {
+            rqDone.innerHTML = 'طلبك وصل لأ/ عمرو.<br>رقم طلبك: <b>' + d.tracking + '</b><br>احفظ الرقم ده، وتقدر تشوف حالة الطلب من تحت بنفس رقم الموبايل.';
+            g.querySelector('#stTrack').value = d.tracking;
+            g.querySelector('#stPhone').value = phone;
+          } else if (d && d.error === 'too_many') {
+            rqErr.textContent = 'في طلبات كتير من الشبكة دي — استنى شوية وجرب تاني.';
+          } else { rqErr.textContent = 'مش قادر أبعت الطلب — راجع البيانات وجرب تاني.'; }
+        })
+        .catch(function () { rqGo.disabled = false; rqErr.textContent = 'مش قادر أوصل للسيرفر — جرّب تاني.'; });
+    });
+    var stGo = g.querySelector('#stGo'), stErr = g.querySelector('#stErr'), stRes = g.querySelector('#stRes');
+    stGo.addEventListener('click', function () {
+      var tr = digits(g.querySelector('#stTrack').value), ph = digits(g.querySelector('#stPhone').value);
+      stErr.textContent = ''; stRes.innerHTML = '';
+      if (tr.length < 4) { stErr.textContent = 'اكتب رقم الطلب'; return; }
+      if (ph.length < 10) { stErr.textContent = 'اكتب رقم الموبايل'; return; }
+      stGo.disabled = true; stErr.textContent = 'بيدور…';
+      apiFetch('/request/status', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ tracking: tr, phone: ph }) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          stGo.disabled = false; stErr.textContent = '';
+          if (d && d.ok) {
+            if (d.status === 'issued') stRes.innerHTML = 'تم إصدار كودك: <b>' + d.code + '</b><br>اكتبه فوق في خانة الكود وادخل.';
+            else if (d.status === 'rejected') stRes.innerHTML = 'الطلب اتقفل — كلم أ/ عمرو على واتساب 01200964098.';
+            else stRes.innerHTML = 'طلبك لسه عند أ/ عمرو ومحدش رد عليه لسه. جرب تاني بعد شوية.';
+          } else { stErr.textContent = 'مفيش طلب بالرقم ده — راجع رقم الطلب والموبايل.'; }
+        })
+        .catch(function () { stGo.disabled = false; stErr.textContent = 'مش قادر أوصل للسيرفر — جرّب تاني.'; });
+    });
 
     var oLink = g.querySelector('#ownerLink'), oBox = g.querySelector('#ownerBox');
     var oKey = g.querySelector('#ownerKey'), oGo = g.querySelector('#ownerGo'), oErr = g.querySelector('#ownerErr');
