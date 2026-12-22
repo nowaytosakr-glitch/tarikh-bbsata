@@ -59,7 +59,8 @@ async function readToken(t, key) {
   try { const d = b64d(p); if (!d.e || d.e < Date.now()) return null; return d; } catch (e) { return null; }
 }
 function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
-function phoneKey(p) { return String(p || '').replace(/[^0-9]/g, '').slice(-10); }
+function digitsOnly(p) { return String(p || '').replace(/[^0-9]/g, ''); }
+function phoneKey(p) { return digitsOnly(p).slice(-10); }
 
 /* سجل محاولة على السيرفر. مفتاحه r:<studentId>:<ts> */
 function resultKey(sid, ts) { return 'r:' + sid + ':' + String(ts).padStart(15, '0'); }
@@ -223,7 +224,7 @@ async function handle(req, env) {
     if (n >= 6) return json({ ok: false, error: 'too_many' }, 429, H);
     await env.STUDENTS.put(bucket, String(n + 1), { expirationTtl: 900 });
     const name = clip(body.name, 80).trim();
-    const phone = phoneKey(body.phone);
+    const phone = digitsOnly(body.phone);
     const grade = clip(body.grade, 40).trim();
     const msg = clip(body.message, 400).trim();
     if (name.length < 3) return json({ ok: false, error: 'name' }, 400, H);
@@ -247,7 +248,7 @@ async function handle(req, env) {
     const raw = await env.STUDENTS.get('q:' + id);
     if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
     const rec = JSON.parse(raw);
-    if (rec.phone !== phone) return json({ ok: false, error: 'notfound' }, 404, H);
+    if (phoneKey(rec.phone) !== phoneKey(phone)) return json({ ok: false, error: 'notfound' }, 404, H);
     return json({ ok: true, status: rec.status, name: rec.name, code: rec.code || null, ts: rec.ts, tracking: rec.tracking }, 200, H);
   }
 
@@ -371,6 +372,15 @@ async function handle(req, env) {
       qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid; qrec.issuedAt = Date.now();
       await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
       return json({ ok: true, request: qrec, student: srec }, 200, H);
+    }
+    if (action === 'request/delete') {
+      const id = String(body.id || '');
+      const raw = await env.STUDENTS.get('q:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const qrec = JSON.parse(raw);
+      if (qrec.tracking) await env.STUDENTS.delete('t:' + qrec.tracking);
+      await env.STUDENTS.delete('q:' + id);
+      return json({ ok: true }, 200, H);
     }
     if (action === 'request/reject') {
       const id = String(body.id || '');
