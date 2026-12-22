@@ -16,7 +16,7 @@ function cors(o) {
   return {
     'Access-Control-Allow-Origin': ok ? o : ALLOWED[0],
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
@@ -61,6 +61,55 @@ async function readToken(t, key) {
 function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
 function digitsOnly(p) { return String(p || '').replace(/[^0-9]/g, ''); }
 function phoneKey(p) { return digitsOnly(p).slice(-10); }
+/* مفتاح المالك: من هيدر Authorization: Bearer أو X-Admin-Key أو من جسم الطلب (لوحة الإدارة) */
+function adminKeyFrom(req, body) {
+  const h = req.headers.get('Authorization') || '';
+  if (h.toLowerCase().indexOf('bearer ') === 0) return { key: h.slice(7).trim(), via: 'header' };
+  const x = req.headers.get('X-Admin-Key');
+  if (x) return { key: String(x).trim(), via: 'header' };
+  return { key: String((body && body.key) || ''), via: 'panel' };
+}
+/* رقم المتابعة -> معرّف الطلب (مع بحث احتياطي لو لسه ماوصلش لنسخة KV المحلية) */
+async function idByTracking(env, trk) {
+  if (!trk) return '';
+  const direct = (await env.STUDENTS.get('t:' + trk)) || '';
+  if (direct) return direct;
+  let cursor;
+  do {
+    const r = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+    for (const k of r.keys) {
+      const raw = await env.STUDENTS.get(k.name);
+      if (!raw) continue;
+      try { const q = JSON.parse(raw); if (String(q.tracking) === String(trk)) return q.id; } catch (e) {}
+    }
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  return '';
+}
+async function audit(env, entry) {
+  const k = 'a:' + String(entry.t).padStart(15, '0') + ':' + Math.random().toString(36).slice(2, 6);
+  await env.STUDENTS.put(k, JSON.stringify(entry));
+}
+/* إصدار كود لطلب — مستخدم من اللوحة ومن /admin/issue */
+async function issueFor(env, id, via) {
+  const raw = await env.STUDENTS.get('q:' + id);
+  if (!raw) return { ok: false, error: 'notfound' };
+  const qrec = JSON.parse(raw);
+  if (qrec.code) return { ok: true, request: qrec, already: true };
+  let code = genCode();
+  let guard = 0;
+  while (await env.STUDENTS.get('c:' + (await sha(code))) && guard++ < 5) code = genCode();
+  const sid = crypto.randomUUID();
+  const now = Date.now();
+  const srec = { id: sid, name: qrec.name, code: code, active: true, created: now, logins: 0, phone: qrec.phone, grade: qrec.grade };
+  await env.STUDENTS.put('s:' + sid, JSON.stringify(srec));
+  await env.STUDENTS.put('c:' + (await sha(code)), sid);
+  qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid;
+  qrec.issuedAt = now; qrec.issuedBy = via;
+  await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+  await audit(env, { t: now, action: 'issue', reqId: id, tracking: qrec.tracking, student: qrec.name, code: code, via: via });
+  return { ok: true, request: qrec, student: srec };
+}
 
 /* سجل محاولة على السيرفر. مفتاحه r:<studentId>:<ts> */
 function resultKey(sid, ts) { return 'r:' + sid + ':' + String(ts).padStart(15, '0'); }
@@ -242,7 +291,7 @@ async function handle(req, env) {
   if (url.pathname === '/request/status') {
     let id = String(body.id || '').trim();
     const trk = String(body.tracking || '').replace(/[^0-9]/g, '');
-    if (!id && trk) id = (await env.STUDENTS.get('t:' + trk)) || '';
+    if (!id && trk) id = await idByTracking(env, trk);
     const phone = phoneKey(body.phone);
     if (!id || phone.length < 10) return json({ ok: false, error: 'args' }, 400, H);
     const raw = await env.STUDENTS.get('q:' + id);
@@ -266,8 +315,10 @@ async function handle(req, env) {
     return json({ ok: true, needsSetup: !existing }, 200, H);
   }
   if (url.pathname.indexOf('/admin/') === 0) {
+    const auth = adminKeyFrom(req, body);
     const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
-    if (!eff || String(body.key || '') !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
+    if (!eff || auth.key !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
+    const via = auth.via;
     const action = url.pathname.slice(7);
     if (action === 'list') {
       const out = [];
@@ -357,21 +408,49 @@ async function handle(req, env) {
     }
     if (action === 'request/issue') {
       const id = String(body.id || '');
-      const raw = await env.STUDENTS.get('q:' + id);
-      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
-      const qrec = JSON.parse(raw);
-      if (qrec.code) return json({ ok: true, request: qrec });
-      const name = qrec.name;
-      let code = genCode();
-      let guard = 0;
-      while (await env.STUDENTS.get('c:' + (await sha(code))) && guard++ < 5) code = genCode();
-      const sid = crypto.randomUUID();
-      const srec = { id: sid, name: name, code: code, active: true, created: Date.now(), logins: 0, phone: qrec.phone, grade: qrec.grade };
-      await env.STUDENTS.put('s:' + sid, JSON.stringify(srec));
-      await env.STUDENTS.put('c:' + (await sha(code)), sid);
-      qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid; qrec.issuedAt = Date.now();
-      await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
-      return json({ ok: true, request: qrec, student: srec }, 200, H);
+      const r = await issueFor(env, id, via);
+      if (!r.ok) return json(r, 404, H);
+      return json({ ok: true, request: r.request, student: r.student || null }, 200, H);
+    }
+    if (action === 'pending') {
+      const out = [];
+      let cursor;
+      do {
+        const r = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+        for (const k of r.keys) {
+          const raw = await env.STUDENTS.get(k.name);
+          if (!raw) continue;
+          let q; try { q = JSON.parse(raw); } catch (e) { continue; }
+          if (q.status !== 'pending') continue;
+          out.push({ id: q.id, tracking: q.tracking, name: q.name, phone: q.phone, grade: q.grade, message: q.message || '', ts: q.ts });
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      out.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      return json({ ok: true, count: out.length, pending: out }, 200, H);
+    }
+    if (action === 'issue') {
+      let id = String(body.id || '').trim();
+      const trk = String(body.tracking || '').replace(/[^0-9]/g, '');
+      if (!id && trk) id = await idByTracking(env, trk);
+      if (!id) return json({ ok: false, error: 'args' }, 400, H);
+      const r = await issueFor(env, id, via);
+      if (!r.ok) return json(r, 404, H);
+      return json({ ok: true, already: !!r.already, request: r.request }, 200, H);
+    }
+    if (action === 'audit') {
+      const out = [];
+      let cursor;
+      do {
+        const r = await env.STUDENTS.list({ prefix: 'a:', cursor: cursor });
+        for (const k of r.keys) {
+          const raw = await env.STUDENTS.get(k.name);
+          if (raw) { try { out.push(JSON.parse(raw)); } catch (e) {} }
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      out.sort((a, b) => (b.t || 0) - (a.t || 0));
+      return json({ ok: true, count: out.length, audit: out.slice(0, 100) }, 200, H);
     }
     if (action === 'request/delete') {
       const id = String(body.id || '');
@@ -387,8 +466,9 @@ async function handle(req, env) {
       const raw = await env.STUDENTS.get('q:' + id);
       if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
       const qrec = JSON.parse(raw);
-      qrec.status = 'rejected'; qrec.issuedAt = Date.now();
+      qrec.status = 'rejected'; qrec.issuedAt = Date.now(); qrec.issuedBy = via;
       await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+      await audit(env, { t: qrec.issuedAt, action: 'reject', reqId: id, tracking: qrec.tracking, student: qrec.name, via: via });
       return json({ ok: true, request: qrec }, 200, H);
     }
     return json({ ok: false, error: 'unknown_action' }, 404, H);
