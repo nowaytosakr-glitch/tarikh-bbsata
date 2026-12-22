@@ -96,6 +96,45 @@ async function issueFor(env, id, via) {
   if (!raw) return { ok: false, error: 'notfound' };
   const qrec = JSON.parse(raw);
   if (qrec.code) return { ok: true, request: qrec, already: true };
+  const now0 = Date.now();
+  /* كود واحد لكل رقم موبايل: لو الرقم له كود قبل كده، نرجّع نفسه ونسجّل الطلب كمكرر */
+  const pk = phoneKey(qrec.phone);
+  if (pk) {
+    let sid = (await env.STUDENTS.get('p:' + pk)) || '';
+    if (!sid) {
+      /* بحث احتياطي لو الفهرس لسه ماانتشرش: أي طلب قديم بنفس الرقم وله كود */
+      let cursor;
+      do {
+        const rr = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+        for (const k of rr.keys) {
+          const rawq = await env.STUDENTS.get(k.name);
+          if (!rawq) continue;
+          try {
+            const q2 = JSON.parse(rawq);
+            if (q2.id !== qrec.id && phoneKey(q2.phone) === pk && q2.code && q2.studentId) { sid = q2.studentId; break; }
+          } catch (e) {}
+        }
+        cursor = rr.list_complete ? null : rr.cursor;
+      } while (cursor && !sid);
+      if (sid) await env.STUDENTS.put('p:' + pk, sid);
+    }
+    if (sid) {
+      const sraw = await env.STUDENTS.get('s:' + sid);
+      if (sraw) {
+        const srec = JSON.parse(sraw);
+        qrec.status = 'issued';
+        qrec.code = srec.code;
+        qrec.studentId = sid;
+        qrec.duplicate = true;
+        qrec.duplicateOf = srec.id;
+        qrec.issuedAt = now0;
+        qrec.issuedBy = via;
+        await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+        await audit(env, { t: now0, action: 'issue_duplicate', reqId: id, tracking: qrec.tracking, student: qrec.name, code: srec.code, via: via });
+        return { ok: true, request: qrec, student: srec, duplicate: true };
+      }
+    }
+  }
   let code = genCode();
   let guard = 0;
   while (await env.STUDENTS.get('c:' + (await sha(code))) && guard++ < 5) code = genCode();
@@ -107,6 +146,7 @@ async function issueFor(env, id, via) {
   qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid;
   qrec.issuedAt = now; qrec.issuedBy = via;
   await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+  if (phoneKey(qrec.phone)) await env.STUDENTS.put('p:' + phoneKey(qrec.phone), sid);
   await audit(env, { t: now, action: 'issue', reqId: id, tracking: qrec.tracking, student: qrec.name, code: code, via: via });
   return { ok: true, request: qrec, student: srec };
 }
@@ -436,7 +476,7 @@ async function handle(req, env) {
       if (!id) return json({ ok: false, error: 'args' }, 400, H);
       const r = await issueFor(env, id, via);
       if (!r.ok) return json(r, 404, H);
-      return json({ ok: true, already: !!r.already, request: r.request }, 200, H);
+      return json({ ok: true, already: !!r.already, duplicate: !!r.duplicate, request: r.request }, 200, H);
     }
     if (action === 'audit') {
       const out = [];
