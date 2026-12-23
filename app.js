@@ -277,7 +277,7 @@
         return '<li' + cls + '>' + LETTERS[oi] + ') ' + esc(o) + '</li>';
       }).join('');
       return '<details class="q"><summary><span class="qn">' + (i + 1) + '</span><span>' + esc(q.text) + '</span></summary>' +
-        '<ul class="opts">' + opts + '</ul>' +
+        (q.img ? '<img class="qimg" src="' + esc(q.img) + '" alt="صورة السؤال" loading="lazy">' : '') + '<ul class="opts">' + opts + '</ul>' +
         (q.correct != null
           ? '<div class="qsrc">الإجابة الصحيحة: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) +
             (q.page ? ' · كتاب الوزارة ص.' + esc(q.page) : (q.source ? ' · ' + esc(q.source) : '')) + '</div>'
@@ -795,7 +795,7 @@
       '<div class="quiz-top"><span>' + esc(quiz.title) + '</span><span>سؤال ' + (quiz.i + 1) + ' من ' + total + '</span></div>' +
       '<div class="progress"><i style="width:' + Math.round(((quiz.i + (answered ? 1 : 0)) / total) * 100) + '%"></i></div>' +
       '<div class="qcard">' +
-        '<p class="qtext">' + esc(q.text) + '</p>' +
+        '<p class="qtext">' + esc(q.text) + '</p>' + (q.img ? '<img class="qimg" src="' + esc(q.img) + '" alt="صورة السؤال" loading="lazy">' : '') +
         (q.page ? '<div class="qsrc">كتاب الوزارة ص.' + esc(q.page) + '</div>' : (q.source ? '<div class="qsrc">المصدر: ' + esc(q.source) + '</div>' : '')) +
         '<div class="answers">' + answersHtml + '</div>' +
         fb +

@@ -140,7 +140,9 @@
         .then(function (d) {
           rqGo.disabled = false; rqErr.textContent = '';
           if (d && d.ok) {
-            rqDone.innerHTML = 'طلبك وصل لأ/ عمرو.<br>رقم طلبك: <b>' + d.tracking + '</b><br>احفظ الرقم ده، وتقدر تشوف حالة الطلب من تحت بنفس رقم الموبايل.';
+            rqDone.innerHTML = (d.existing
+              ? 'عندك طلب مسجل بالفعل النهاردة.<br>رقم طلبك: <b>' + d.tracking + '</b><br>مش محتاج تبعت طلب تاني — تابع حالته من تحت بنفس رقم الموبايل.'
+              : 'طلبك وصل لأ/ عمرو.<br>رقم طلبك: <b>' + d.tracking + '</b><br>احفظ الرقم ده، وتقدر تشوف حالة الطلب من تحت بنفس رقم الموبايل.');
             g.querySelector('#stTrack').value = d.tracking;
             g.querySelector('#stPhone').value = phone;
           } else if (d && d.error === 'too_many') {

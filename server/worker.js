@@ -9,7 +9,7 @@ const ALLOWED = [
   'https://tarikh-bbsata.netlify.app',
   'https://tarikh-bbsata.surge.sh'
 ];
-const KEYS = {"g1|lesson|0":"110002131132","g1|lesson|1":"312022332320","g1|lesson|2":"331032330302","g1|lesson|3":"131012320123","g1|lesson|4":"320233321031","g1|lesson|5":"010131022002","g1|lesson|6":"102132213232","g1|lesson|7":"213021313032","g1|lesson|8":"003101211123","g1|exam|0":"02300332333","g1|exam|1":"02123221223","g1|exam|2":"13323131121","g1|exam|3":"03232102310","g1|exam|4":"23002111001","g1|exam|5":"02222010010","g1|exam|6":"12111312222","g1|exam|7":"13112132110","g1|exam|8":"01300131013","g1|exam|9":"13330130203","g1|exam|10":"12230132222","g1|exam|11":"20002330331","g1|exam|12":"23330231303","g1|exam|13":"32201201132","g2|lesson|0":"1010022101","g2|lesson|1":"0213010213","g2|lesson|2":"1130013012","g2|lesson|3":"3101321020","g2|lesson|4":"0303221021","g2|lesson|5":"0011011120","g2|lesson|6":"0220011123","g2|lesson|7":"1203331100","g2|lesson|8":"1221122312","g2|exam|0":"11301301230322011200112031"};
+const KEYS = {"g1|lesson|0":"11000131132","g1|lesson|1":"31202232320","g1|lesson|2":"331032330302","g1|lesson|3":"131012320123","g1|lesson|4":"320233321031","g1|lesson|5":"010131022002","g1|lesson|6":"102132213232","g1|lesson|7":"213021313032","g1|lesson|8":"003101211123","g1|exam|0":"02300332333","g1|exam|1":"02123221223","g1|exam|2":"13323131121","g1|exam|3":"03232102310","g1|exam|4":"23002111001","g1|exam|5":"02222010010","g1|exam|6":"12111312222","g1|exam|7":"13112132110","g1|exam|8":"01300131013","g1|exam|9":"13330130203","g1|exam|10":"12230132222","g1|exam|11":"0002330331","g1|exam|12":"2333023130","g1|exam|13":"32201201132","g2|lesson|0":"33333122212313301","g2|lesson|1":"22123201001102011121","g2|lesson|2":"110011033112011102","g2|lesson|3":"1323120000000113112","g2|lesson|4":"23331200101031011320","g2|lesson|5":"1010022101","g2|lesson|6":"21301213","g2|lesson|7":"1130013012","g2|lesson|8":"3101321020","g2|lesson|9":"030221021","g2|lesson|10":"01011120","g2|lesson|11":"0220011123","g2|lesson|12":"103331100","g2|lesson|13":"1221122312","g2|exam|0":"11301301230322011200112031"};
 
 function cors(o) {
   const ok = ALLOWED.includes(o);
@@ -61,6 +61,8 @@ async function readToken(t, key) {
 function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
 function digitsOnly(p) { return String(p || '').replace(/[^0-9]/g, ''); }
 function phoneKey(p) { return digitsOnly(p).slice(-10); }
+/* يوم القاهرة بصيغة YYYYMMDD — لتطبيق قاعدة: طلب واحد لكل طالب في اليوم */
+function cairoDay(ts) { return new Date(ts + 2 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, ''); }
 /* مفتاح المالك: من هيدر Authorization: Bearer أو X-Admin-Key أو من جسم الطلب (لوحة الإدارة) */
 function adminKeyFrom(req, body) {
   const h = req.headers.get('Authorization') || '';
@@ -320,11 +322,23 @@ async function handle(req, env) {
     if (phone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
     if (!grade) return json({ ok: false, error: 'grade' }, 400, H);
     const ts = Date.now();
+    /* طالب واحد = طلب واحد في اليوم: لو نفس الرقم له طلب النهاردة نرجّع نفس الطلب */
+    const dayKey = 'd:' + cairoDay(ts) + ':' + (phoneKey(phone) || phone);
+    const prevId = await env.STUDENTS.get(dayKey);
+    if (prevId) {
+      const prevRaw = await env.STUDENTS.get('q:' + prevId);
+      if (prevRaw) {
+        let prev = null;
+        try { prev = JSON.parse(prevRaw); } catch (e) {}
+        if (prev && prev.id) return json({ ok: true, id: prev.id, tracking: prev.tracking, status: prev.status, existing: true }, 200, H);
+      }
+    }
     const id = 'q_' + ts.toString(36) + Math.random().toString(36).slice(2, 6);
     const tracking = genTracking();
     const rec = { id: id, name: name, phone: phone, grade: grade, message: msg, status: 'pending', tracking: tracking, ts: ts };
     await env.STUDENTS.put('q:' + id, JSON.stringify(rec));
     await env.STUDENTS.put('t:' + tracking, id);
+    await env.STUDENTS.put(dayKey, id, { expirationTtl: 172800 });
     return json({ ok: true, id: id, tracking: tracking }, 200, H);
   }
 

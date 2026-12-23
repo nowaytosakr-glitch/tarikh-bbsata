@@ -61,6 +61,8 @@ async function readToken(t, key) {
 function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
 function digitsOnly(p) { return String(p || '').replace(/[^0-9]/g, ''); }
 function phoneKey(p) { return digitsOnly(p).slice(-10); }
+/* يوم القاهرة بصيغة YYYYMMDD — لتطبيق قاعدة: طلب واحد لكل طالب في اليوم */
+function cairoDay(ts) { return new Date(ts + 2 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, ''); }
 /* مفتاح المالك: من هيدر Authorization: Bearer أو X-Admin-Key أو من جسم الطلب (لوحة الإدارة) */
 function adminKeyFrom(req, body) {
   const h = req.headers.get('Authorization') || '';
@@ -320,11 +322,23 @@ async function handle(req, env) {
     if (phone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
     if (!grade) return json({ ok: false, error: 'grade' }, 400, H);
     const ts = Date.now();
+    /* طالب واحد = طلب واحد في اليوم: لو نفس الرقم له طلب النهاردة نرجّع نفس الطلب */
+    const dayKey = 'd:' + cairoDay(ts) + ':' + (phoneKey(phone) || phone);
+    const prevId = await env.STUDENTS.get(dayKey);
+    if (prevId) {
+      const prevRaw = await env.STUDENTS.get('q:' + prevId);
+      if (prevRaw) {
+        let prev = null;
+        try { prev = JSON.parse(prevRaw); } catch (e) {}
+        if (prev && prev.id) return json({ ok: true, id: prev.id, tracking: prev.tracking, status: prev.status, existing: true }, 200, H);
+      }
+    }
     const id = 'q_' + ts.toString(36) + Math.random().toString(36).slice(2, 6);
     const tracking = genTracking();
     const rec = { id: id, name: name, phone: phone, grade: grade, message: msg, status: 'pending', tracking: tracking, ts: ts };
     await env.STUDENTS.put('q:' + id, JSON.stringify(rec));
     await env.STUDENTS.put('t:' + tracking, id);
+    await env.STUDENTS.put(dayKey, id, { expirationTtl: 172800 });
     return json({ ok: true, id: id, tracking: tracking }, 200, H);
   }
 
