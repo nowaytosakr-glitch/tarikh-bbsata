@@ -130,7 +130,7 @@ if (!apply) { console.log('\nفحص بس — مفيش كتابة. ضيف --apply
 if (errors.length) { console.log('\nفيه أخطاء — مش هيكتب حاجة.'); process.exit(1); }
 if (!accepted.length) { console.log('\nمفيش أسئلة جديدة تتضاف.'); process.exit(0); }
 
-const EXPLAIN = loadWindowFile('explanations.js', 'window.APP_EXPLAIN');
+const EXPLAIN = loadWindowFile('explanations.js', 'window.EXPLANATIONS');
 const ESSAYS = loadWindowFile('essays.js', 'window.ESSAY_ANSWERS');
 const gi = lessonIndex(input.unit, input.lesson);
 
@@ -158,6 +158,6 @@ addEssay.forEach(q => {
 });
 
 writeWindowFile('data.js', 'window.APP_DATA', DATA);
-writeWindowFile('explanations.js', 'window.APP_EXPLAIN', EXPLAIN);
+writeWindowFile('explanations.js', 'window.EXPLANATIONS', EXPLAIN);
 writeWindowFile('essays.js', 'window.ESSAY_ANSWERS', ESSAYS);
 console.log('\nاتكتب في data.js + explanations.js + essays.js. شغّل node server/build.js بعدها.');
