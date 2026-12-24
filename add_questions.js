@@ -134,8 +134,9 @@ const EXPLAIN = loadWindowFile('explanations.js', 'window.EXPLANATIONS');
 const ESSAYS = loadWindowFile('essays.js', 'window.ESSAY_ANSWERS');
 const gi = lessonIndex(input.unit, input.lesson);
 
+let nextMcqN = (l.mcq || []).reduce((m, q) => Math.max(m, Number(q.n) || 0), 0) + 1;
 addMcq.forEach(q => {
-  const n = (l.mcq || []).length + 1;
+  const n = nextMcqN++;
   const rec = { n: n, text: q.text.trim(), options: q.options.map(o => String(o).trim()), correct: q.correct, sec: Number(q.sec) - 1 };
   if (q.page) rec.page = String(q.page);
   if (q.quote) rec.quote = q.quote;
@@ -148,8 +149,9 @@ addMcq.forEach(q => {
   }
 });
 
+let nextEssayN = (l.essay || []).reduce((m, q) => Math.max(m, Number(q.n) || 0), 0) + 1;
 addEssay.forEach(q => {
-  const n = (l.essay || []).length + 1;
+  const n = nextEssayN++;
   l.essay.push({ n: n, text: q.text.trim(), sec: Number(q.sec) - 1 });
   const key = 'g2:' + gi;
   ESSAYS[key] = ESSAYS[key] || {};
