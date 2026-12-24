@@ -267,14 +267,17 @@
       '<p class="legend">✓ جاهز · ⏳ مستني منك</p>';
     var body = '';
     if (state.grade === 'g2') {
-      body = g2Units().map(function (u) {
+      body = g2Units().map(function (u, ui) {
+        if (lockedUnit(ui)) {
+          return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + lockCard();
+        }
         var rows = (u.lessons || []).map(function (l) {
           return lessonCardHtml('g2', g2Lessons().indexOf(l));
         }).join('');
-        return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + rows;
+        return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div>' + rows;
       }).join('');
     } else {
-      body = lessonList('g1');
+      body = freeOn() ? lockCard() : lessonList('g1');
     }
     return head + body +
       '<div class="notice">الأسئلة من ملفاتك المعتمدة. المذكرة المصممة والشرح والخرائط والفيديوهات هتتحوّل لصفحات جوه الدرس لما تبعت ملفاتها.</div>' +
