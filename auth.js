@@ -130,7 +130,7 @@
           .then(function (dd) {
             if (dd && dd.ok) {
               try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: dd.units, exams: dd.exams, until: dd.until })); } catch (e) {}
-              save({ token: dd.token, name: dd.name, free: true, at: Date.now() });
+              save({ token: dd.token, name: dd.name, free: true, units: dd.units, exams: dd.exams, until: dd.until, at: Date.now() });
               location.reload();
             } else {
               frGo.disabled = false;
@@ -229,8 +229,11 @@
     oKey.addEventListener('keydown', function (e) { if (e.key === 'Enter') ownerGo(); });
   }
   var s = read();
-  if (s && s.token && !s.free) { try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {} }
+  if (s && s.token && s.free && s.until) {
+    try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: s.units || [], exams: s.exams || [], until: s.until })); } catch (e) {}
+  } else if (s && s.token && !s.free) { try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {} }
   if (!s || !s.token) { gate(); return; }
+  function notify() { try { window.dispatchEvent(new Event('ta3lom:auth')); } catch (e) {} }
   lockApp(false);
   if (!s.owner) showName(s.name);
   apiFetch('/verify?t=' + encodeURIComponent(s.token))
@@ -249,6 +252,7 @@
         try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
         showName(d.name);
       }
+      notify();
     })
     .catch(function () {});
 })();

@@ -48,6 +48,12 @@
     try { t = new Date(FREE.until).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); } catch (e) {}
     return '<span class="link">مفتوح مجانًا' + (t ? ' لحد ' + t : '') + '</span>';
   }
+  try {
+    window.addEventListener('ta3lom:auth', function () {
+      FREE = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:free:v1') || 'null'); } catch (e) { return null; } })();
+      try { render(); } catch (e) {}
+    });
+  } catch (e) {}
   function routeLock(view, p) {
     if (!freeOn()) return '';
     function page() {
