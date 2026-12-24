@@ -60,7 +60,7 @@ button{font-family:inherit}
 .grade-toggle:active{transform:scale(.97)}
 
 /* ---------- screen ---------- */
-.screen{padding:16px 14px calc(100px + env(safe-area-inset-bottom));outline:none}
+.screen{padding:16px 14px calc(132px + env(safe-area-inset-bottom));outline:none}
 .screen>*+*{margin-top:14px}
 
 /* ---------- hero ---------- */
