@@ -594,6 +594,7 @@
     var qs = (src.mcq || []).map(function (q, i) {
       var c = {};
       for (var k in q) { if (Object.prototype.hasOwnProperty.call(q, k)) c[k] = q[k]; }
+      c.on = q.n; // رقم السؤال الأصلي في الملف (مفتاح التعليل)
       c.n = i + 1;
       return c;
     }).filter(function (q) { return q.correct != null; });
@@ -605,7 +606,8 @@
   function explainFor(q) {
     if (!quiz) return null;
     var E = window.APP_EXPLAIN || {};
-    return E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (q.n || 0)] || null;
+    var k = (q.on != null ? q.on : q.n);
+    return E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (k || 0)] || E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (q.n || 0)] || null;
   }
 
   function explainHtml(ex, q) {
