@@ -163,6 +163,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     return apiFetch('/admin/'+action,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){return r.json();});
   }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function isTest(name){ return /^فحص المنصة/.test(String(name||'')); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
   function pct(a,b){ return b? Math.round(a/b*100) : 0; }
   function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); }
@@ -172,6 +173,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     rows.innerHTML='<tr><td colspan="5" class="hint">بيحمّل…</td></tr>';
     call('list').then(function(d){
       if(!d.ok){ rows.innerHTML='<tr><td colspan="5" class="hint off">المفتاح مش صح.</td></tr>'; return; }
+      d.students=(d.students||[]).filter(function(s){ return !isTest(s.name); });
       if(!d.students.length){ rows.innerHTML='<tr><td colspan="5" class="hint">مفيش طلبة لسه.</td></tr>'; return; }
       rows.innerHTML=d.students.map(function(s){
         return '<tr><td>'+esc(s.name)+'</td><td><code>'+esc(s.code||'—')+'</code></td>'+
@@ -190,7 +192,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     resRows.innerHTML='<tr><td colspan="7" class="hint">بيحمّل…</td></tr>';
     call('results').then(function(d){
       if(!d.ok){ resRows.innerHTML='<tr><td colspan="7" class="hint off">المفتاح مش صح.</td></tr>'; return; }
-      RESULTS=d.results||[];
+      RESULTS=(d.results||[]).filter(function(r){ return !isTest(r.name); });
       renderResults();
     }).catch(function(){ resRows.innerHTML='<tr><td colspan="7" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
   }
