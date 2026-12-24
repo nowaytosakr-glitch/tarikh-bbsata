@@ -101,6 +101,45 @@
       '<div class="owner"><a id="ownerLink" role="button" tabindex="0">أنا المالك</a></div>' +
       '<div class="foot">واتساب: 01200964098</div>';
     document.body.appendChild(g);
+    /* --- دخول مجاني لمدة أسبوع (بيظهر بس لما النافذة تكون مفتوحة) --- */
+    apiFetch('/free/config').then(function (r) { return r.json(); }).then(function (c) {
+      if (!c || !c.active) return;
+      var untilTxt = '';
+      try { untilTxt = new Date(c.end).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); } catch (e) {}
+      var box = document.createElement('div');
+      box.className = 'obox on';
+      box.innerHTML = '<div style="font-size:13px;color:#E7C77A;margin-bottom:8px">الأسبوع المجاني شغال' + (untilTxt ? ' لحد ' + untilTxt : '') + '</div>' +
+        '<input id="frName" placeholder="اسمك بالكامل">' +
+        '<input id="frPhone" placeholder="رقم الموبايل" inputmode="numeric" style="margin-top:8px">' +
+        '<select id="frGrade" style="width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.25);color:#fff;border:1px solid rgba(226,190,110,.45);font:600 14px/1.4 Cairo,sans-serif">' +
+          '<option>تانية ثانوي</option><option>أولى ثانوي</option><option>ثالثة ثانوي</option><option>أخرى</option></select>' +
+        '<button id="frGo" type="button">دخول مجاني لمدة أسبوع</button><div class="err" id="frErr"></div>';
+      var own = g.querySelector('.owner');
+      if (own && own.parentNode) own.parentNode.insertBefore(box, own); else g.appendChild(box);
+      var frGo = box.querySelector('#frGo'), frErr = box.querySelector('#frErr');
+      frGo.addEventListener('click', function () {
+        var nm = (box.querySelector('#frName').value || '').trim();
+        var ph = digits(box.querySelector('#frPhone').value);
+        var gr = box.querySelector('#frGrade').value;
+        frErr.textContent = '';
+        if (nm.length < 3) { frErr.textContent = 'اكتب اسمك بالكامل'; return; }
+        if (ph.length < 10) { frErr.textContent = 'اكتب رقم موبايل صحيح'; return; }
+        frGo.disabled = true; frErr.textContent = 'بيدخل…';
+        apiFetch('/free/join', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: nm, phone: ph, grade: gr }) })
+          .then(function (r) { return r.json(); })
+          .then(function (dd) {
+            if (dd && dd.ok) {
+              try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: dd.units, exams: dd.exams, until: dd.until })); } catch (e) {}
+              save({ token: dd.token, name: dd.name, free: true, at: Date.now() });
+              location.reload();
+            } else {
+              frGo.disabled = false;
+              frErr.textContent = dd && dd.error === 'closed' ? 'الأسبوع المجاني وقف — اطلب كود من أ/ عمرو' : 'مش قادر أدخلك — راجع البيانات وجرب تاني';
+            }
+          })
+          .catch(function () { frGo.disabled = false; frErr.textContent = 'مش قادر أوصل للسيرفر — جرّب تاني'; });
+      });
+    }).catch(function () {});
     var input = g.querySelector('#authCode'), btn = g.querySelector('#authGo'), err = g.querySelector('#authErr');
     if (msg) err.textContent = msg;
     input.focus();
@@ -190,14 +229,26 @@
     oKey.addEventListener('keydown', function (e) { if (e.key === 'Enter') ownerGo(); });
   }
   var s = read();
+  if (s && s.token && !s.free) { try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {} }
   if (!s || !s.token) { gate(); return; }
   lockApp(false);
   if (!s.owner) showName(s.name);
   apiFetch('/verify?t=' + encodeURIComponent(s.token))
     .then(function (r) { return r.json(); })
     .then(function (d) {
-      if (!d || !d.ok) { clear(); gate(s.owner ? 'مفتاح الإدارة اتغير — ادخل تاني' : 'الكود بتاعك اتوقف — كلّم أ/ عمرو أحمد صقر'); }
-      else if (!d.owner) { showName(d.name); }
+      if (!d || !d.ok) {
+        try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+        clear();
+        gate(d && d.error === 'free_ended' ? 'الأسبوع المجاني خلص — اطلب كود من أ/ عمرو' : (s.owner ? 'مفتاح الإدارة اتغير — ادخل تاني' : 'الكود بتاعك اتوقف — كلّم أ/ عمرو أحمد صقر'));
+      } else if (d.owner) {
+        try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+      } else if (d.free) {
+        try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: d.units, exams: d.exams, until: d.until })); } catch (e) {}
+        showName(d.name);
+      } else {
+        try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+        showName(d.name);
+      }
     })
     .catch(function () {});
 })();

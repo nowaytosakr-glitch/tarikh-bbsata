@@ -61,6 +61,25 @@ async function readToken(t, key) {
 function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
 function digitsOnly(p) { return String(p || '').replace(/[^0-9]/g, ''); }
 function phoneKey(p) { return digitsOnly(p).slice(-10); }
+
+/* ---------------- نافذة الأسبوع المجاني ---------------- */
+const FREE_DEFAULT = { enabled: false, start: 0, end: 0, units: ['u1', 'u2'], exams: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25] };
+async function freeCfg(env) {
+  let c = null;
+  try { c = JSON.parse((await env.STUDENTS.get('cfg:freeweek')) || 'null'); } catch (e) { c = null; }
+  const cfg = Object.assign({}, FREE_DEFAULT, c || {});
+  cfg.units = Array.isArray(cfg.units) ? cfg.units.map(String) : FREE_DEFAULT.units.slice();
+  cfg.exams = Array.isArray(cfg.exams) ? cfg.exams.map(Number).filter(x => !isNaN(x)) : [];
+  cfg.start = Number(cfg.start) || 0;
+  cfg.end = Number(cfg.end) || 0;
+  cfg.enabled = !!cfg.enabled;
+  return cfg;
+}
+function freeState(cfg) {
+  const now = Date.now();
+  const active = !!(cfg.enabled && cfg.start && cfg.end && now >= cfg.start && now < cfg.end);
+  return { enabled: cfg.enabled, start: cfg.start, end: cfg.end, active: active, until: cfg.end, units: cfg.units, exams: cfg.exams };
+}
 /* يوم القاهرة بصيغة YYYYMMDD — لتطبيق قاعدة: طلب واحد لكل طالب في اليوم */
 function cairoDay(ts) { return new Date(ts + 2 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, ''); }
 /* مفتاح المالك: من هيدر Authorization: Bearer أو X-Admin-Key أو من جسم الطلب (لوحة الإدارة) */
@@ -225,7 +244,54 @@ async function handle(req, env) {
     if (!d.i) return json({ ok: false }, 401, H);
     const rec = JSON.parse((await env.STUDENTS.get('s:' + d.i)) || 'null');
     if (!rec || !rec.active) return json({ ok: false }, 401, H);
+    if (d.f) {
+      const fsx = freeState(await freeCfg(env));
+      if (!fsx.active) return json({ ok: false, error: 'free_ended' }, 401, H);
+      return json({ ok: true, name: rec.name, free: true, until: fsx.end, units: fsx.units, exams: fsx.exams }, 200, H);
+    }
     return json({ ok: true, name: rec.name }, 200, H);
+  }
+
+  if (url.pathname === '/free/config') {
+    const fs1 = freeState(await freeCfg(env));
+    return json({ ok: true, enabled: fs1.enabled, active: fs1.active, start: fs1.start, end: fs1.end, until: fs1.end, units: fs1.units, exams: fs1.exams }, 200, H);
+  }
+
+  if (url.pathname === '/free/join') {
+    const fs2 = freeState(await freeCfg(env));
+    if (!fs2.active) return json({ ok: false, error: 'closed' }, 403, H);
+    const fname = clip(String(body.name || '').trim(), 60);
+    const fphone = digitsOnly(body.phone);
+    const fgrade = clip(String(body.grade || '').trim(), 30);
+    if (fname.length < 3) return json({ ok: false, error: 'name' }, 400, H);
+    if (fphone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
+    const nowF = Date.now();
+    const pkF = phoneKey(fphone);
+    let sidF = await env.STUDENTS.get('p:' + pkF);
+    let isNew = false;
+    if (!sidF) {
+      isNew = true;
+      sidF = 'f' + nowF.toString(36) + Math.random().toString(36).slice(2, 8);
+      const srecNew = { id: sidF, name: fname, phone: fphone, grade: fgrade, active: true, free: true, source: 'freeweek', createdAt: nowF, lastLogin: nowF, logins: 1 };
+      await env.STUDENTS.put('s:' + sidF, JSON.stringify(srecNew));
+      await env.STUDENTS.put('p:' + pkF, sidF);
+    } else {
+      const srecOld = JSON.parse((await env.STUDENTS.get('s:' + sidF)) || '{}');
+      if (srecOld.active === false) return json({ ok: false, error: 'revoked' }, 403, H);
+      srecOld.lastLogin = nowF; srecOld.logins = (srecOld.logins || 0) + 1;
+      if (!srecOld.name && fname) srecOld.name = fname;
+      await env.STUDENTS.put('s:' + sidF, JSON.stringify(srecOld));
+    }
+    if (isNew) {
+      const ridF = 'fw' + nowF.toString(36) + Math.random().toString(36).slice(2, 6);
+      const trkF = genTracking();
+      const qrecF = { id: ridF, tracking: trkF, name: fname, phone: fphone, grade: fgrade, message: 'دخول مجاني (أسبوع)', status: 'issued', source: 'freeweek', createdAt: nowF, issuedAt: nowF };
+      await env.STUDENTS.put('q:' + ridF, JSON.stringify(qrecF));
+      await env.STUDENTS.put('t:' + trkF, ridF);
+    }
+    const daysF = Math.max(1, Math.ceil((fs2.end - nowF) / 86400000) + 1);
+    const tokenF = await makeToken(fname, env.SIGNING_KEY, daysF, { i: sidF, f: 1 });
+    return json({ ok: true, name: fname, token: tokenF, until: fs2.end, units: fs2.units, exams: fs2.exams }, 200, H);
   }
 
   if (url.pathname === '/owner') {
@@ -524,6 +590,24 @@ async function handle(req, env) {
       await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
       await audit(env, { t: qrec.issuedAt, action: 'reject', reqId: id, tracking: qrec.tracking, student: qrec.name, via: via });
       return json({ ok: true, request: qrec }, 200, H);
+    }
+    if (action === 'freeweek/set') {
+      const curF = await freeCfg(env);
+      const numOrDate = (v, dflt) => { if (v === undefined) return dflt; const n = Number(v); if (!isNaN(n) && n > 0) return n; const t = Date.parse(String(v)); return isNaN(t) ? dflt : t; };
+      const nxF = {
+        enabled: body.enabled === undefined ? curF.enabled : !!body.enabled,
+        start: numOrDate(body.start, curF.start),
+        end: numOrDate(body.end, curF.end),
+        units: Array.isArray(body.units) ? body.units.map(String) : curF.units,
+        exams: Array.isArray(body.exams) ? body.exams.map(Number) : curF.exams
+      };
+      await env.STUDENTS.put('cfg:freeweek', JSON.stringify(nxF));
+      await audit(env, { t: Date.now(), action: 'freeweek_set', by: via, cfg: nxF });
+      return json({ ok: true, config: nxF, state: freeState(nxF) }, 200, H);
+    }
+    if (action === 'freeweek/get') {
+      const cF = await freeCfg(env);
+      return json({ ok: true, config: cF, state: freeState(cF) }, 200, H);
     }
     return json({ ok: false, error: 'unknown_action' }, 404, H);
   }

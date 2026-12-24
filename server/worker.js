@@ -9,7 +9,7 @@ const ALLOWED = [
   'https://tarikh-bbsata.netlify.app',
   'https://tarikh-bbsata.surge.sh'
 ];
-const KEYS = {"g1|lesson|0":"110001311320002","g1|lesson|1":"312022323200100","g1|lesson|2":"331232330302100","g1|lesson|3":"131012320123000","g1|lesson|4":"320230321031000","g1|lesson|5":"010131022002000","g1|lesson|6":"102132213232000","g1|lesson|7":"213021313032000","g1|lesson|8":"003101221123000","g1|exam|0":"02300332333","g1|exam|1":"02123221223","g1|exam|2":"13323131121","g1|exam|3":"03232102310","g1|exam|4":"23002111001","g1|exam|5":"02222010010","g1|exam|6":"12111312222","g1|exam|7":"1311213211","g1|exam|8":"0130011013","g1|exam|9":"13330130203","g1|exam|10":"12230132222","g1|exam|11":"0002330331","g1|exam|12":"2333023130","g1|exam|13":"32201201132","g2|lesson|0":"33333122212313301","g2|lesson|1":"22123201001102011121","g2|lesson|2":"110011033112011102","g2|lesson|3":"1323120000000113112","g2|lesson|4":"23331200101031011320","g2|lesson|5":"10100221012111211031011","g2|lesson|6":"21301213020231301321222013","g2|lesson|7":"113001301201301220231201","g2|lesson|8":"3101321020","g2|lesson|9":"030221021031030121","g2|lesson|10":"01011120030113","g2|lesson|11":"0220011123","g2|lesson|12":"303331100","g2|lesson|13":"1221122312","g2|exam|0":"11301301230322011200112031","g2|exam|1":"320001","g2|exam|2":"1312110","g2|exam|3":"020111","g2|exam|4":"1203021111","g2|exam|5":"02100112221","g2|exam|6":"20110121211","g2|exam|7":"03030200120","g2|exam|8":"230131131032","g2|exam|9":"0011120102010200","g2|exam|10":"2000120110","g2|exam|11":"130203103012021","g2|exam|12":"10331211110","g2|exam|13":"01313112120","g2|exam|14":"101000222","g2|exam|15":"0102310020100121322101010210021111301031232"};
+const KEYS = {"g1|lesson|0":"110001311320002","g1|lesson|1":"312022323200100","g1|lesson|2":"331232330302100","g1|lesson|3":"131012320123000","g1|lesson|4":"320230321031000","g1|lesson|5":"010131022002000","g1|lesson|6":"102132213232000","g1|lesson|7":"213021313032000","g1|lesson|8":"003101221123000","g1|exam|0":"02300332333","g1|exam|1":"02123221223","g1|exam|2":"13323131121","g1|exam|3":"03232102310","g1|exam|4":"23002111001","g1|exam|5":"02222010010","g1|exam|6":"12111312222","g1|exam|7":"1311213211","g1|exam|8":"0130011013","g1|exam|9":"13330130203","g1|exam|10":"12230132222","g1|exam|11":"0002330331","g1|exam|12":"2333023130","g1|exam|13":"32201201132","g2|lesson|0":"33333122212313301","g2|lesson|1":"22123201001102011121","g2|lesson|2":"110011033112011102","g2|lesson|3":"1323120000000113112","g2|lesson|4":"23331200101031011320","g2|lesson|5":"10100221012111211031011","g2|lesson|6":"21301213020231301321222013","g2|lesson|7":"113001301201301220231201","g2|lesson|8":"3101321020","g2|lesson|9":"030221021031030121","g2|lesson|10":"01011120030113","g2|lesson|11":"0220011123","g2|lesson|12":"303331100","g2|lesson|13":"1221122312","g2|exam|0":"11301301230322011200112031","g2|exam|1":"320001","g2|exam|2":"1312110","g2|exam|3":"020111","g2|exam|4":"1203021111","g2|exam|5":"02100112221","g2|exam|6":"20110121211","g2|exam|7":"03030200120","g2|exam|8":"230131131032","g2|exam|9":"0011120102010200","g2|exam|10":"2000120110","g2|exam|11":"130203103012021","g2|exam|12":"10331211110","g2|exam|13":"01313112120","g2|exam|14":"101000222","g2|exam|15":"0102310020100121322101010210021111301031232","g2|exam|16":"2120201331222302232311122200013320121211013","g2|exam|17":"0122101111213021023313021032302030000103312","g2|exam|18":"23120022111101110","g2|exam|19":"103320323312121311203022","g2|exam|20":"3101332110302130132012303102310","g2|exam|21":"1113001210210112300113001","g2|exam|22":"200101022101223","g2|exam|23":"103302110030110103","g2|exam|24":"01200211133002011132","g2|exam|25":"12031312020321202110333111132","g2|exam|26":"11331231101031031030021001310301213120222131112","g2|exam|27":"31210011121211002202230110313200131313111","g2|exam|28":"2212310310211102103201100302111223011102330110121","g2|exam|29":"01100","g2|exam|30":"001101003230110001110011100110001"};
 
 function cors(o) {
   const ok = ALLOWED.includes(o);
@@ -61,6 +61,25 @@ async function readToken(t, key) {
 function clip(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
 function digitsOnly(p) { return String(p || '').replace(/[^0-9]/g, ''); }
 function phoneKey(p) { return digitsOnly(p).slice(-10); }
+
+/* ---------------- نافذة الأسبوع المجاني ---------------- */
+const FREE_DEFAULT = { enabled: false, start: 0, end: 0, units: ['u1', 'u2'], exams: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25] };
+async function freeCfg(env) {
+  let c = null;
+  try { c = JSON.parse((await env.STUDENTS.get('cfg:freeweek')) || 'null'); } catch (e) { c = null; }
+  const cfg = Object.assign({}, FREE_DEFAULT, c || {});
+  cfg.units = Array.isArray(cfg.units) ? cfg.units.map(String) : FREE_DEFAULT.units.slice();
+  cfg.exams = Array.isArray(cfg.exams) ? cfg.exams.map(Number).filter(x => !isNaN(x)) : [];
+  cfg.start = Number(cfg.start) || 0;
+  cfg.end = Number(cfg.end) || 0;
+  cfg.enabled = !!cfg.enabled;
+  return cfg;
+}
+function freeState(cfg) {
+  const now = Date.now();
+  const active = !!(cfg.enabled && cfg.start && cfg.end && now >= cfg.start && now < cfg.end);
+  return { enabled: cfg.enabled, start: cfg.start, end: cfg.end, active: active, until: cfg.end, units: cfg.units, exams: cfg.exams };
+}
 /* يوم القاهرة بصيغة YYYYMMDD — لتطبيق قاعدة: طلب واحد لكل طالب في اليوم */
 function cairoDay(ts) { return new Date(ts + 2 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, ''); }
 /* مفتاح المالك: من هيدر Authorization: Bearer أو X-Admin-Key أو من جسم الطلب (لوحة الإدارة) */
@@ -225,7 +244,54 @@ async function handle(req, env) {
     if (!d.i) return json({ ok: false }, 401, H);
     const rec = JSON.parse((await env.STUDENTS.get('s:' + d.i)) || 'null');
     if (!rec || !rec.active) return json({ ok: false }, 401, H);
+    if (d.f) {
+      const fsx = freeState(await freeCfg(env));
+      if (!fsx.active) return json({ ok: false, error: 'free_ended' }, 401, H);
+      return json({ ok: true, name: rec.name, free: true, until: fsx.end, units: fsx.units, exams: fsx.exams }, 200, H);
+    }
     return json({ ok: true, name: rec.name }, 200, H);
+  }
+
+  if (url.pathname === '/free/config') {
+    const fs1 = freeState(await freeCfg(env));
+    return json({ ok: true, enabled: fs1.enabled, active: fs1.active, start: fs1.start, end: fs1.end, until: fs1.end, units: fs1.units, exams: fs1.exams }, 200, H);
+  }
+
+  if (url.pathname === '/free/join') {
+    const fs2 = freeState(await freeCfg(env));
+    if (!fs2.active) return json({ ok: false, error: 'closed' }, 403, H);
+    const fname = clip(String(body.name || '').trim(), 60);
+    const fphone = digitsOnly(body.phone);
+    const fgrade = clip(String(body.grade || '').trim(), 30);
+    if (fname.length < 3) return json({ ok: false, error: 'name' }, 400, H);
+    if (fphone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
+    const nowF = Date.now();
+    const pkF = phoneKey(fphone);
+    let sidF = await env.STUDENTS.get('p:' + pkF);
+    let isNew = false;
+    if (!sidF) {
+      isNew = true;
+      sidF = 'f' + nowF.toString(36) + Math.random().toString(36).slice(2, 8);
+      const srecNew = { id: sidF, name: fname, phone: fphone, grade: fgrade, active: true, free: true, source: 'freeweek', createdAt: nowF, lastLogin: nowF, logins: 1 };
+      await env.STUDENTS.put('s:' + sidF, JSON.stringify(srecNew));
+      await env.STUDENTS.put('p:' + pkF, sidF);
+    } else {
+      const srecOld = JSON.parse((await env.STUDENTS.get('s:' + sidF)) || '{}');
+      if (srecOld.active === false) return json({ ok: false, error: 'revoked' }, 403, H);
+      srecOld.lastLogin = nowF; srecOld.logins = (srecOld.logins || 0) + 1;
+      if (!srecOld.name && fname) srecOld.name = fname;
+      await env.STUDENTS.put('s:' + sidF, JSON.stringify(srecOld));
+    }
+    if (isNew) {
+      const ridF = 'fw' + nowF.toString(36) + Math.random().toString(36).slice(2, 6);
+      const trkF = genTracking();
+      const qrecF = { id: ridF, tracking: trkF, name: fname, phone: fphone, grade: fgrade, message: 'دخول مجاني (أسبوع)', status: 'issued', source: 'freeweek', createdAt: nowF, issuedAt: nowF };
+      await env.STUDENTS.put('q:' + ridF, JSON.stringify(qrecF));
+      await env.STUDENTS.put('t:' + trkF, ridF);
+    }
+    const daysF = Math.max(1, Math.ceil((fs2.end - nowF) / 86400000) + 1);
+    const tokenF = await makeToken(fname, env.SIGNING_KEY, daysF, { i: sidF, f: 1 });
+    return json({ ok: true, name: fname, token: tokenF, until: fs2.end, units: fs2.units, exams: fs2.exams }, 200, H);
   }
 
   if (url.pathname === '/owner') {
@@ -524,6 +590,24 @@ async function handle(req, env) {
       await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
       await audit(env, { t: qrec.issuedAt, action: 'reject', reqId: id, tracking: qrec.tracking, student: qrec.name, via: via });
       return json({ ok: true, request: qrec }, 200, H);
+    }
+    if (action === 'freeweek/set') {
+      const curF = await freeCfg(env);
+      const numOrDate = (v, dflt) => { if (v === undefined) return dflt; const n = Number(v); if (!isNaN(n) && n > 0) return n; const t = Date.parse(String(v)); return isNaN(t) ? dflt : t; };
+      const nxF = {
+        enabled: body.enabled === undefined ? curF.enabled : !!body.enabled,
+        start: numOrDate(body.start, curF.start),
+        end: numOrDate(body.end, curF.end),
+        units: Array.isArray(body.units) ? body.units.map(String) : curF.units,
+        exams: Array.isArray(body.exams) ? body.exams.map(Number) : curF.exams
+      };
+      await env.STUDENTS.put('cfg:freeweek', JSON.stringify(nxF));
+      await audit(env, { t: Date.now(), action: 'freeweek_set', by: via, cfg: nxF });
+      return json({ ok: true, config: nxF, state: freeState(nxF) }, 200, H);
+    }
+    if (action === 'freeweek/get') {
+      const cF = await freeCfg(env);
+      return json({ ok: true, config: cF, state: freeState(cF) }, 200, H);
     }
     return json({ ok: false, error: 'unknown_action' }, 404, H);
   }

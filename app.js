@@ -27,6 +27,41 @@
   var quiz = null;
   var CFG = window.APP_CONFIG || {};
   var GATE = CFG.gate || { enabled: false, salt: '', hash: '' };
+  var FREE = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:free:v1') || 'null'); } catch (e) { return null; } })();
+  function freeOn() { return !!(FREE && FREE.until && FREE.until > Date.now()); }
+  function freeHas(list, k) { return !!(list && list.indexOf(k) >= 0); }
+  function lockedUnit(i) { return freeOn() && !freeHas(FREE.units, 'u' + (i + 1)); }
+  function lockedExam(i) { return freeOn() && !freeHas(FREE.exams, i); }
+  function unitOfLesson(idx) {
+    var off = 0, us = g2Units();
+    for (var i = 0; i < us.length; i++) { var n = (us[i].lessons || []).length; if (idx < off + n) return i; off += n; }
+    return -1;
+  }
+  function lockCard() {
+    return '<div class="card"><div class="row"><div class="row-num" style="background:#8a7a5a">\uD83D\uDD12</div>' +
+      '<div class="row-main"><div class="row-title">مقفول — اطلب الكود</div>' +
+      '<div class="row-sub">الجزء ده لسه مقفول. اطلب كودك من أ/ عمرو وتفتح كل الدروس والامتحانات.</div></div></div>' +
+      '<button class="btn btn-purple" style="width:100%;margin-top:10px" data-act="ask-code">اطلب الكود</button></div>';
+  }
+  function freeBadge() {
+    var t = '';
+    try { t = new Date(FREE.until).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); } catch (e) {}
+    return '<span class="link">مفتوح مجانًا' + (t ? ' لحد ' + t : '') + '</span>';
+  }
+  function routeLock(view, p) {
+    if (!freeOn()) return '';
+    function page() {
+      return '<div class="page-head"><p class="eyebrow">مقفول</p><h1>الجزء ده لسه مقفول</h1>' +
+        '<p class="meta">اطلب كودك من أ/ عمرو وافتح كل الدروس والامتحانات.</p></div>' + lockCard() + footer();
+    }
+    if (view === 'lesson' || view === 'quiz' || view === 'essayexam') {
+      if (p[1] === 'g1') return page();
+      if (p[2] === 'exam') { if (lockedExam(Number(p[3]))) return page(); }
+      else if (p[2] === 'lesson') { var ui = unitOfLesson(Number(p[3])); if (ui < 0 || lockedUnit(ui)) return page(); }
+      else { var ui2 = unitOfLesson(Number(p[2])); if (ui2 < 0 || lockedUnit(ui2)) return page(); }
+    }
+    return '';
+  }
 
   /* ---------- التواصل مع الخادم (نفس worker الأكواد) ---------- */
   var API = 'https://tarikh-auth.nowaytosakr.workers.dev';
@@ -436,6 +471,11 @@
       }).join('');
       var g2e = g2Exams();
       var g2ExamRows = g2e.map(function (e, i) {
+        if (lockedExam(i)) {
+          return '<div class="row"><div class="row-num" style="background:#8a7a5a">\uD83D\uDD12</div>' +
+            '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
+            '<div class="row-sub">مقفول — اطلب الكود</div></div></div>';
+        }
         return '<a class="row" href="#/quiz/g2/exam/' + i + '">' +
           '<div class="row-num" style="background:var(--gold);color:#2a1140">' + (i + 1) + '</div>' +
           '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' +
@@ -458,6 +498,7 @@
         '<a class="btn btn-line" style="width:100%;margin-top:14px" href="#/bank">افتح بنك الأسئلة كامل</a>' + footer();
     }
 
+    if (freeOn()) return head + lockCard() + footer();
     var lessonRows = g1Lessons().map(function (l, i) {
       return '<a class="row" href="#/quiz/g1/lesson/' + i + '">' +
         '<div class="row-num">' + (i + 1) + '</div>' +
@@ -493,6 +534,7 @@
       '<p class="meta">اضغط على أي درس تشوف أسئلته</p></div>';
 
     if (state.grade === 'g1') {
+      if (freeOn()) return head + lockCard() + footer();
       var rows = g1Lessons().map(function (l, i) {
         return '<a class="row" href="#/lesson/g1/' + i + '">' +
           '<div class="row-num">' + (i + 1) + '</div>' +
@@ -510,7 +552,10 @@
         '<div class="card card-tight">' + examRows + '</div>' + footer();
     }
 
-    var unitsHtml = g2Units().map(function (u) {
+    var unitsHtml = g2Units().map(function (u, ui) {
+      if (lockedUnit(ui)) {
+        return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + lockCard();
+      }
       var rows = (u.lessons || []).map(function (l) {
         var idx = g2Lessons().indexOf(l);
         return '<a class="row" href="#/lesson/g2/' + idx + '">' +
@@ -518,7 +563,7 @@
           '<div class="row-main"><div class="row-title">' + esc(l.title || l.label) + '</div>' +
           '<div class="row-sub">' + l.mcq.length + ' اختيار · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
       }).join('');
-      return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div><div class="card card-tight">' + rows + '</div>';
+      return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div><div class="card card-tight">' + rows + '</div>';
     }).join('');
 
     return head + unitsHtml + footer();
@@ -923,6 +968,8 @@
     } else {
       html = viewHome();
     }
+    var lkHtml = routeLock(view, p);
+    if (lkHtml) html = lkHtml;
     app.innerHTML = html;
     if (!p.length) setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -947,6 +994,7 @@
     var act = btn.dataset.act;
     if (act === 'back') { history.length > 1 ? history.back() : (location.hash = '#/home'); return; }
     if (act === 'gate-submit') { submitGate(); return; }
+    if (act === 'ask-code') { try { localStorage.removeItem('ta3lom:free:v1'); localStorage.removeItem('ta3lom:student:v1'); } catch (e) {} location.reload(); return; }
     if (act === 'gate-lock') { try { localStorage.removeItem('ta3lom:unlocked'); } catch (e) {} render(); return; }
     if (act === 'essay-reveal') {
       var li = btn.closest('.essay');
