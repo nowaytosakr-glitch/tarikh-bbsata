@@ -624,7 +624,7 @@
     }
     return '<div class="explain">' +
       '<div class="ex-head">التعليل</div>' +
-      '<blockquote class="ex-quote">«' + esc(ex.quote) + '»</blockquote>' +
+      '<blockquote class="ex-quote">«' + esc(String(ex.quote||'').replace(/^\s*«\s*/,'').replace(/\s*»\s*$/,'')) + '»</blockquote>' +
       '<div class="ex-src">منقول من: ' + esc(ex.src) + '</div>' +
       (ex.bridge ? '<div class="ex-line"><b>ليه الإجابة دي صح:</b> ' + esc(ex.bridge) + '</div>' : '') +
       wrong +
