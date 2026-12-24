@@ -605,7 +605,7 @@
 
   function explainFor(q) {
     if (!quiz) return null;
-    var E = window.APP_EXPLAIN || {};
+    var E = window.APP_EXPLAIN || window.EXPLANATIONS || {};
     var k = (q.on != null ? q.on : q.n);
     return E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (k || 0)] || E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (q.n || 0)] || null;
   }
