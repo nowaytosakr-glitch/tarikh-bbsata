@@ -364,8 +364,8 @@
       '</div>' +
       '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">4 حاجات</span></div>' +
       parts +
-      '<div class="section-head"><h2>أسئلة الاختيار من متعدد</h2><span class="link">' + p.mcq + '</span></div>' +
       secsHtml +
+      '<div class="section-head"><h2>أسئلة الاختيار من متعدد</h2><span class="link">' + p.mcq + '</span></div>' +
       qHtml +
       (essays ? '<div class="section-head"><h2>الأسئلة المقالية</h2><span class="link">' + p.essay + '</span></div><ul class="essays">' + essays + '</ul>' : '') +
       '<a class="btn btn-line" style="width:100%;margin-top:14px" href="' + WA_LESSON + '" target="_blank" rel="noopener">ابعت ملفات الدرس على واتساب</a>' +
