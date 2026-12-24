@@ -271,7 +271,7 @@
     var title = grade === 'g1' ? cleanLessonTitle(lesson.title) : (lesson.title || lesson.label);
     var eyebrow = grade === 'g1' ? G.name : (lesson.label || G.name);
 
-    var qHtml = lesson.mcq.map(function (q, i) {
+    var qBlock = function (q, i) {
       var opts = q.options.map(function (o, oi) {
         var cls = (q.correct === oi) ? ' class="ok"' : '';
         return '<li' + cls + '>' + LETTERS[oi] + ') ' + esc(o) + '</li>';
@@ -283,7 +283,38 @@
             (q.page ? ' · كتاب الوزارة ص.' + esc(q.page) : (q.source ? ' · ' + esc(q.source) : '')) + '</div>'
           : '<div class="qsrc">الإجابة غير مضمنة في ملف البنك</div>') +
         '</details>';
-    }).join('');
+    };
+
+    var SECS = lesson.sections || [];
+    var hasSec = lesson.mcq.some(function (q) { return q.sec != null; });
+    var secCount = function (si) {
+      var n = 0;
+      lesson.mcq.forEach(function (q) { if (q.sec === si) n++; });
+      (lesson.essay || []).forEach(function (q) { if (q.sec === si) n++; });
+      return n;
+    };
+    var secsHtml = SECS.length ? '<div class="secs"><div class="secs-h">عناصر الدرس — زي ما هي في كتاب الوزارة</div>' +
+      SECS.map(function (s, si) {
+        var c = secCount(si);
+        return '<div class="sec-row"><span class="sec-i">' + (si + 1) + '</span><span class="sec-t">' + esc(s.t) + '</span>' +
+          (c ? '<span class="sec-n">' + c + ' سؤال</span>' : '') + '</div>' +
+          ((s.items || []).length ? '<div class="sec-items">' + s.items.map(function (it) { return '<span class="sec-chip">' + esc(it) + '</span>'; }).join('') + '</div>' : '');
+      }).join('') + '</div>' : '';
+
+    var qHtml;
+    if (hasSec && SECS.length) {
+      var bySecHtml = SECS.map(function (s, si) {
+        var idxs = [];
+        lesson.mcq.forEach(function (q, i) { if (q.sec === si) idxs.push(i); });
+        if (!idxs.length) return '';
+        return '<div class="sec-head">' + esc(s.t) + '</div>' + idxs.map(function (i) { return qBlock(lesson.mcq[i], i); }).join('');
+      }).join('');
+      var restIdx = [];
+      lesson.mcq.forEach(function (q, i) { if (q.sec == null) restIdx.push(i); });
+      qHtml = bySecHtml + (restIdx.length ? '<div class="sec-head">أسئلة عامة على الدرس</div>' + restIdx.map(function (i) { return qBlock(lesson.mcq[i], i); }).join('') : '');
+    } else {
+      qHtml = lesson.mcq.map(qBlock).join('');
+    }
 
     var ansSet = (window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null;
     var essays = lesson.essay.map(function (q, qi) {
@@ -334,6 +365,7 @@
       '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">4 حاجات</span></div>' +
       parts +
       '<div class="section-head"><h2>أسئلة الاختيار من متعدد</h2><span class="link">' + p.mcq + '</span></div>' +
+      secsHtml +
       qHtml +
       (essays ? '<div class="section-head"><h2>الأسئلة المقالية</h2><span class="link">' + p.essay + '</span></div><ul class="essays">' + essays + '</ul>' : '') +
       '<a class="btn btn-line" style="width:100%;margin-top:14px" href="' + WA_LESSON + '" target="_blank" rel="noopener">ابعت ملفات الدرس على واتساب</a>' +
