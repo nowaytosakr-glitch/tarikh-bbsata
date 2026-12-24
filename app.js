@@ -16,7 +16,7 @@
 
   var state = { grade: 'g1' };
   try {
-    var g = localStorage.getItem('ta3lom:grade');
+    var g = load('ta3lom:grade');
     if (g === 'g1' || g === 'g2') state.grade = g;
   } catch (e) {}
   try {
