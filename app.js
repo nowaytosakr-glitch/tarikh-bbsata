@@ -821,7 +821,7 @@
     if (answered) {
       fb = chosen === q.correct
         ? '<div class="feedback good">إجابة صح</div>'
-        : '<div class="feedback bad">الإجابة الصح: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) + '</div>';
+        : '<div class="feedback bad">إجابة غلط — الإجابة الصح: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) + '</div>';
     }
 
     var last = quiz.i === total - 1;
