@@ -463,3 +463,8 @@ details.q summary .qn{
 .invite-card{width:100%;max-width:420px;background:linear-gradient(180deg,#FFFBF0,#fff);border:1.5px solid rgba(184,134,43,.45);border-radius:18px;padding:16px 16px 14px;box-shadow:0 18px 44px -20px rgba(0,0,0,.6);text-align:center}
 .invite-kicker{font-size:11px;font-weight:800;color:var(--gold);letter-spacing:.3px;margin-bottom:6px}
 .invite-card h3{font-size:16px;font-weight:900;color:var(--purple);line-height:1.7;margin:0 0 14px}
+
+/* شاشة الاشتراك: مكان فيديو قصير (بيظهر بس لما يتحط مسار) */
+.sub-video{display:none}
+.sub-video video{width:100%;border-radius:14px;display:block}
+.sub-video:has(video){display:block;margin:0 0 12px}

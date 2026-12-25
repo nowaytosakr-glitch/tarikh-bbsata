@@ -60,6 +60,29 @@
   var FW_SESSION = (function () { try { return sessionStorage.getItem('ta3lom:fw:s'); } catch (e) { return null; } })();
   var WA_SUB = 'https://wa.me/201200964098?text=' + encodeURIComponent('عايز أشترك في منصة التاريخ الوطني');
 
+  /* ---------------- الدروس المفتوحة مجانًا ----------------
+   * المكان الوحيد اللي بيتحكم في المجاني: كل درس مش في القايمة دي بيفتح شاشة «اشترك الآن».
+   * تانية ثانوي: 0 و1 (الوحدة الأولى درس ١ و٢) + 4 و5 (الوحدة التانية درس ١ و٢).
+   * أولى ثانوي: 0 و1 (درس ١ و٢).
+   */
+  var FREE_LESSONS = { g2: [0, 1, 4, 5], g1: [0, 1] };
+  /* فيديو شاشة الاشتراك — سيبها فاضية لحد ما عمرو يبعت الفيديو، وبعدها حط المسار هنا بس */
+  var SUB_VIDEO = '';
+  function isFreeLesson(grade, idx) {
+    var a = FREE_LESSONS[grade] || [];
+    return a.indexOf(parseInt(idx, 10)) >= 0;
+  }
+  function paywall(what) {
+    var slot = SUB_VIDEO
+      ? '<div class="sub-video"><video src="' + SUB_VIDEO + '" controls playsinline preload="metadata"></video></div>'
+      : '<div class="sub-video" id="subVideoSlot"></div>';
+    return '<div class="page-head"><p class="eyebrow">للمشتركين</p><h1>اشترك الآن</h1>' +
+      '<p class="meta">' + what + ' متاح للمشتركين. اشترك وافتح كل الدروس والامتحانات والتلخيصات.</p></div>' +
+      slot +
+      '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك على واتساب</a>' +
+      '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="open-gate">عندك كود؟ ادخل</button>' + footer();
+  }
+
   function fwLoad() {
     apiFetch('/free/config')
       .then(function (r) { return r.json(); })
@@ -118,6 +141,12 @@
         '<p class="meta">الدروس والتلخيصات والفيديوهات مفتوحة للكل. الامتحانات وحفظ النتيجة بيحتاجوا كود الطالب.</p></div>' +
         '<button class="btn btn-purple" style="width:100%" data-act="open-gate">عندك كود؟ ادخل</button>' +
         '<div class="notice">مش معاك كود؟ من نفس الشاشة تقدر تطلب كود من أ/ عمرو.</div>' + footer();
+    }
+    /* المجاني = الدروس اللي في FREE_LESSONS بس؛ أي حاجة تانية للمشتركين */
+    if (!studentToken()) {
+      if (view === 'lesson' && (p[1] === 'g1' || p[1] === 'g2') && !isFreeLesson(p[1], p[2])) return paywall('الدرس ده');
+      if (view === 'summary') return paywall('التلخيص ده');
+      if (view === 'bank') return paywall('بنك الأسئلة');
     }
     if (!freeOn()) return '';
     function page() {
