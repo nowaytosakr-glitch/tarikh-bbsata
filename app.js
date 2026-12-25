@@ -271,6 +271,33 @@
     return all[state.grade] || [];
   }
 
+  function sumPagesEls() {
+    var box = document.getElementById('sumPages');
+    return box ? Array.prototype.slice.call(box.querySelectorAll('.sum-page')) : [];
+  }
+  function sumIndex() {
+    var els = sumPagesEls();
+    if (!els.length) return 0;
+    var mid = window.scrollY + window.innerHeight * 0.35;
+    var best = 0;
+    els.forEach(function (el, i) { if (el.getBoundingClientRect().top + window.scrollY <= mid) best = i; });
+    return best;
+  }
+  function sumSyncInd() {
+    var ind = document.getElementById('sumInd');
+    var els = sumPagesEls();
+    if (!ind || !els.length) return;
+    var ar = function (n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); };
+    ind.textContent = ar(sumIndex() + 1) + ' / ' + ar(els.length);
+  }
+  function sumGo(delta) {
+    var els = sumPagesEls();
+    if (!els.length) return;
+    var i = Math.min(els.length - 1, Math.max(0, sumIndex() + delta));
+    els[i].scrollIntoView({ block: 'start', behavior: 'smooth' });
+    setTimeout(sumSyncInd, 350);
+  }
+
   function viewSummaries() {
     setActiveTab('summaries');
     var G = GRADES[state.grade];
@@ -324,9 +351,18 @@
         '<figcaption>دوس على الصفحة تفتحها بحجم كامل وتكبّرها</figcaption>' +
       '</figure>';
     }).join('');
+    var arN = function (n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); };
+    var pager = pages.length > 1
+      ? '<div class="sum-pager">' +
+          '<button class="sum-nav" data-act="sum-prev" aria-label="الصفحة السابقة">‹ السابق</button>' +
+          '<span class="sum-ind" id="sumInd">' + arN(1) + ' / ' + arN(pages.length) + '</span>' +
+          '<button class="sum-nav" data-act="sum-next" aria-label="الصفحة التالية">التالي ›</button>' +
+        '</div>'
+      : '';
     return '<div class="page-head"><p class="eyebrow">' + esc(GRADES[g].name) + '</p>' +
-      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + ' · ' + pages.length + ' صفحة</p></div>' +
-      '<div class="sum-pages">' + slides + '</div>' +
+      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + ' · ' + arN(pages.length) + ' صفحة</p></div>' +
+      pager +
+      '<div class="sum-pages" id="sumPages">' + slides + '</div>' +
       '<button class="btn ghost" data-act="back">رجوع للملخصات</button>';
   }
 
@@ -1051,6 +1087,12 @@
     app.innerHTML = html;
     if (!p.length) setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'auto' });
+    if (view === 'summary') {
+      if (window.__sumScroll) window.removeEventListener('scroll', window.__sumScroll);
+      window.__sumScroll = function () { sumSyncInd(); };
+      window.addEventListener('scroll', window.__sumScroll, { passive: true });
+      setTimeout(sumSyncInd, 60);
+    }
   }
 
   function setGrade(g) {
@@ -1074,6 +1116,7 @@
     if (act === 'gate-submit') { submitGate(); return; }
     if (act === 'ask-code') { try { localStorage.removeItem('ta3lom:free:v1'); localStorage.removeItem('ta3lom:student:v1'); } catch (e) {} location.reload(); return; }
     if (act === 'gate-lock') { try { localStorage.removeItem('ta3lom:unlocked'); } catch (e) {} render(); return; }
+    if (act === 'sum-prev' || act === 'sum-next') { sumGo(act === 'sum-next' ? 1 : -1); return; }
     if (act === 'essay-reveal') {
       var li = btn.closest('.essay');
       if (!li) return;
