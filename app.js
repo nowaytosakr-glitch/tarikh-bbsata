@@ -287,7 +287,7 @@
     var ind = document.getElementById('sumInd');
     var els = sumPagesEls();
     if (!ind || !els.length) return;
-    ind.textContent = (sumIndex() + 1) + ' / ' + els.length;
+    ind.textContent = (sumIndex() + 1) + ' من ' + els.length;
   }
   function sumGo(delta) {
     var els = sumPagesEls();
@@ -353,7 +353,7 @@
     var pager = pages.length > 1
       ? '<div class="sum-pager">' +
           '<button class="sum-nav" data-act="sum-prev" aria-label="الصفحة السابقة">‹ السابق</button>' +
-          '<span class="sum-ind" id="sumInd">1 / ' + pages.length + '</span>' +
+          '<span class="sum-ind" id="sumInd">1 من ' + pages.length + '</span>' +
           '<button class="sum-nav" data-act="sum-next" aria-label="الصفحة التالية">التالي ›</button>' +
         '</div>'
       : '';
