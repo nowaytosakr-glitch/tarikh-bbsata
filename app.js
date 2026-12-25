@@ -303,7 +303,7 @@
     var G = GRADES[state.grade];
     var list = summariesData();
     var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>ملخصات الوحدات</h1>' +
-      '<p class="meta">ملخص سريع لكل وحدة: الأركان والتواريخ والمفاهيم في صفحتين</p></div>';
+      '<p class="meta">ملخص سريع لكل وحدة: الأركان والتواريخ والمفاهيم في صفحات مختصرة</p></div>';
     if (!list.length) {
       return head + '<div class="card"><p class="meta">ملخصات ' + esc(G.name) + ' هتتنزل هنا أول ما تبقى جاهزة.</p></div>';
     }

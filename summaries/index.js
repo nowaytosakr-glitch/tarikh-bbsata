@@ -9,6 +9,14 @@ window.SUMMARIES = {
       pages: [
       { src: 'summaries/g2/u1/p1.jpg', full: 'summaries/g2/u1/p1.png' },
       { src: 'summaries/g2/u1/p2.jpg', full: 'summaries/g2/u1/p2.png' }
+    ] },
+    { unit: 2, title: 'الوحدة الثانية', subtitle: 'تحولات القوة وبناء الوعي بمصر',
+      pages: [
+      { src: 'summaries/g2/u2/p1.jpg', full: 'summaries/g2/u2/p1.jpg' },
+      { src: 'summaries/g2/u2/p2.jpg', full: 'summaries/g2/u2/p2.jpg' },
+      { src: 'summaries/g2/u2/p3.jpg', full: 'summaries/g2/u2/p3.jpg' },
+      { src: 'summaries/g2/u2/p4.jpg', full: 'summaries/g2/u2/p4.jpg' },
+      { src: 'summaries/g2/u2/p5.jpg', full: 'summaries/g2/u2/p5.jpg' }
     ] }
   ],
   g1: []
