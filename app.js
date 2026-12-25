@@ -287,8 +287,7 @@
     var ind = document.getElementById('sumInd');
     var els = sumPagesEls();
     if (!ind || !els.length) return;
-    var ar = function (n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); };
-    ind.textContent = ar(sumIndex() + 1) + ' / ' + ar(els.length);
+    ind.textContent = (sumIndex() + 1) + ' / ' + els.length;
   }
   function sumGo(delta) {
     var els = sumPagesEls();
@@ -351,16 +350,15 @@
         '<figcaption>دوس على الصفحة تفتحها بحجم كامل وتكبّرها</figcaption>' +
       '</figure>';
     }).join('');
-    var arN = function (n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); };
     var pager = pages.length > 1
       ? '<div class="sum-pager">' +
           '<button class="sum-nav" data-act="sum-prev" aria-label="الصفحة السابقة">‹ السابق</button>' +
-          '<span class="sum-ind" id="sumInd">' + arN(1) + ' / ' + arN(pages.length) + '</span>' +
+          '<span class="sum-ind" id="sumInd">1 / ' + pages.length + '</span>' +
           '<button class="sum-nav" data-act="sum-next" aria-label="الصفحة التالية">التالي ›</button>' +
         '</div>'
       : '';
     return '<div class="page-head"><p class="eyebrow">' + esc(GRADES[g].name) + '</p>' +
-      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + ' · ' + arN(pages.length) + ' صفحة</p></div>' +
+      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + ' · ' + pages.length + ' صفحة</p></div>' +
       pager +
       '<div class="sum-pages" id="sumPages">' + slides + '</div>' +
       '<button class="btn ghost" data-act="back">رجوع للملخصات</button>';
