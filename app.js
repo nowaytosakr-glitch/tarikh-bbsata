@@ -479,6 +479,21 @@
 
     var topics = (lesson.topics || []).map(function (t) { return '<span class="chip">' + esc(t) + '</span>'; }).join('');
 
+    var unitNo = null;
+    if (grade === 'g2') {
+      var acc = 0;
+      g2Units().forEach(function (u, ui) { (u.lessons || []).forEach(function () { if (acc === idx) unitNo = ui + 1; acc++; }); });
+    }
+    var sumEntry = null;
+    ((window.SUMMARIES || {})[grade] || []).forEach(function (su) {
+      if (unitNo != null && String(su.unit) === String(unitNo) && (su.pages || []).length && !su.soon) sumEntry = su;
+    });
+    var sumCorner = sumEntry
+      ? '<a class="sum-corner" href="#/summary/' + esc(grade) + '/' + esc(String(sumEntry.unit)) + '" aria-label="تلخيص ' + esc(sumEntry.title) + '">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M8.8 12.5h7M8.8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
+          '<span>تلخيص</span></a>'
+      : '';
+
     var examPart = p.exam
       ? '<a class="part cta" href="#/quiz/' + grade + '/lesson/' + idx + '">' + partIcon('exam') +
           '<b>الامتحان الإلكتروني</b><small>' + p.mcq + ' سؤال اختيار بتصحيح فوري ونتيجة في الآخر</small>' +
@@ -505,20 +520,6 @@
         : '') +
       '</div>';
 
-    var unitNo = null;
-    if (grade === 'g2') {
-      var acc = 0;
-      g2Units().forEach(function (u, ui) { (u.lessons || []).forEach(function () { if (acc === idx) unitNo = ui + 1; acc++; }); });
-    }
-    var sumEntry = null;
-    ((window.SUMMARIES || {})[grade] || []).forEach(function (su) {
-      if (unitNo != null && String(su.unit) === String(unitNo) && (su.pages || []).length && !su.soon) sumEntry = su;
-    });
-    var sumCorner = sumEntry
-      ? '<a class="sum-corner" href="#/summary/' + esc(grade) + '/' + esc(String(sumEntry.unit)) + '" aria-label="تلخيص ' + esc(sumEntry.title) + '">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M8.8 12.5h7M8.8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
-          '<span>تلخيص</span></a>'
-      : '';
     return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
       '<div class="page-head">' +
         '<p class="eyebrow">' + esc(eyebrow) + '</p>' +
