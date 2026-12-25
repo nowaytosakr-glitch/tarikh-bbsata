@@ -265,6 +265,69 @@
     return '<div class="foot">تعلم التاريخ الوطني ببساطة · أ/ عمرو أحمد صقر<br>واتساب ' + PHONE + '</div>';
   }
 
+  /* ---------- ملخصات الوحدات ---------- */
+  function summariesData() {
+    var all = window.SUMMARIES || {};
+    return all[state.grade] || [];
+  }
+
+  function viewSummaries() {
+    setActiveTab('summaries');
+    var G = GRADES[state.grade];
+    var list = summariesData();
+    var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>ملخصات الوحدات</h1>' +
+      '<p class="meta">ملخص سريع لكل وحدة: الأركان والتواريخ والمفاهيم في صفحتين</p></div>';
+    if (!list.length) {
+      return head + '<div class="card"><p class="meta">ملخصات ' + esc(G.name) + ' هتتنزل هنا أول ما تبقى جاهزة.</p></div>';
+    }
+    var rows = list.map(function (u) {
+      var n = (u.pages || []).length;
+      if (!n || u.soon) {
+        return '<div class="sum-card soon">' +
+          '<div class="sum-card-ic">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M8.8 12.5h7M8.8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
+          '</div>' +
+          '<div class="sum-card-tx"><b>' + esc(u.title) + '</b><span>' + esc(u.subtitle || '') + '</span></div>' +
+          '<div class="sum-card-n">جاي قريبًا</div>' +
+        '</div>';
+      }
+      return '<a class="sum-card" href="#/summary/' + esc(state.grade) + '/' + u.unit + '">' +
+        '<div class="sum-card-ic">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M8.8 12.5h7M8.8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
+        '</div>' +
+        '<div class="sum-card-tx"><b>' + esc(u.title) + '</b><span>' + esc(u.subtitle || '') + '</span></div>' +
+        '<div class="sum-card-n">' + n + ' صفحة</div>' +
+      '</a>';
+    }).join('');
+    return head + rows;
+  }
+
+  function viewSummary(grade, unit) {
+    setActiveTab('summaries');
+    var g = (grade === 'g1' || grade === 'g2') ? grade : state.grade;
+    var all = (window.SUMMARIES || {})[g] || [];
+    var u = null;
+    for (var i = 0; i < all.length; i++) { if (String(all[i].unit) === String(unit)) u = all[i]; }
+    if (!u) {
+      return '<div class="page-head"><h1>الملخص مش موجود</h1></div>' +
+        '<button class="btn ghost" data-act="back">رجوع</button>';
+    }
+    var pages = u.pages || [];
+    var slides = pages.map(function (src, i) {
+      return '<figure class="sum-page">' +
+        '<a href="' + esc(src) + '" target="_blank" rel="noopener">' +
+          '<img src="' + esc(src) + '" alt="ملخص ' + esc(u.title) + ' — صفحة ' + (i + 1) + '" loading="lazy">' +
+        '</a>' +
+        '<figcaption>صفحة ' + (i + 1) + ' من ' + pages.length + ' · دوس عليها تفتحها بحجم كامل وتكبّرها</figcaption>' +
+      '</figure>';
+    }).join('');
+    return '<div class="page-head"><p class="eyebrow">' + esc(GRADES[g].name) + '</p>' +
+      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + '</p></div>' +
+      '<div class="sum-viewer"><div class="sum-track">' + slides + '</div></div>' +
+      '<p class="sum-hint">اسحب يمين وشمال للتنقل بين الصفحات</p>' +
+      '<button class="btn ghost" data-act="back">رجوع للملخصات</button>';
+  }
+
   function viewLessons() {
     setActiveTab('notes');
     var G = GRADES[state.grade];
@@ -968,6 +1031,10 @@
       html = viewMyResults();
     } else if (view === 'exams') {
       html = viewExams();
+    } else if (view === 'summaries') {
+      html = viewSummaries();
+    } else if (view === 'summary' && p[1] && p[2]) {
+      html = viewSummary(p[1], p[2]);
     } else if (view === 'bank') {
       html = viewBank();
     } else if (view === 'about') {
