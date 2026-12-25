@@ -494,6 +494,7 @@
           '<span>تلخيص</span></a>'
       : '';
 
+    var unitVideo = (sumEntry && sumEntry.video) ? sumEntry.video : null;
     var lpAll = (window.LESSON_PAGES || {})[grade] || {};
     var lessonPages = lpAll[String(idx)] || null;
     var lpPages = (lessonPages && lessonPages.pages) ? lessonPages.pages : [];
@@ -518,9 +519,13 @@
         '<b>الأسئلة</b><small>' + p.mcq + ' اختيار من متعدد · ' + p.essay + ' مقالي — تحت في نفس الصفحة</small>' +
         '<span class="pchip ok">جاهزة ✓</span></div>' +
       examPart +
-      '<div class="part wait">' + partIcon('video') +
-        '<b>فيديوهات الشرح</b><small>مستنية لينك فيديو الدرس (يوتيوب / تليجرام) أو ملف الفيديو</small>' +
-        '<span class="pchip wait">⏳</span></div>' +
+      (unitVideo
+        ? '<div class="part ok">' + partIcon('video') +
+            '<b>فيديوهات الشرح</b><small>' + esc(unitVideo.title || 'فيديو تلخيص الوحدة') + '</small>' +
+            '<span class="pchip ok">جاهز ✓</span></div>'
+        : '<div class="part wait">' + partIcon('video') +
+            '<b>فيديوهات الشرح</b><small>مستنية لينك فيديو الدرس (يوتيوب / تليجرام) أو ملف الفيديو</small>' +
+            '<span class="pchip wait">⏳</span></div>') +
       (sumEntry
         ? '<a class="part cta" href="#/summary/' + esc(grade) + '/' + esc(String(sumEntry.unit)) + '">' + partIcon('q') +
             '<b>تلخيص الوحدة</b><small>' + esc(sumEntry.title) + ' — الخرايط الذهنية والتواريخ والمفاهيم</small>' +
@@ -549,6 +554,17 @@
             '</figure>';
           }).join('') + '</div>'
         : '<div class="card soon-card">صفحات شرح الدرس هتتنزل هنا أول ما تيجي — كل درس في مكانه.</div>') +
+      (unitVideo
+        ? '<div class="section-head"><h2>فيديوهات الشرح</h2><span class="link">فيديو</span></div>' +
+          '<div class="vid-card">' +
+            '<div class="vid-t">' + esc(unitVideo.title || 'فيديو تلخيص الوحدة') + '</div>' +
+            '<video class="vid" controls preload="none" playsinline poster="' + esc(unitVideo.poster || '') + '">' +
+              '<source src="' + esc(unitVideo.src) + '" type="video/mp4">' +
+              'متصفحك مش بيدعم الفيديو.' +
+            '</video>' +
+            '<div class="vid-n">دوس على زر التشغيل — الفيديو مش بيتحمّل غير لما تدوس.</div>' +
+          '</div>'
+        : '') +
       (sumEntry
         ? '<div class="section-head"><h2>تلخيص الوحدة</h2><span class="link">' + (sumEntry.pages || []).length + ' صفحة</span></div>' +
           '<div class="sum-strip">' +
