@@ -544,7 +544,7 @@
             var full = (typeof pg === 'string') ? pg : (pg.full || pg.src);
             return '<figure class="sum-page">' +
               '<div class="sum-page-n">صفحة ' + (i + 1) + ' من ' + lpPages.length + '</div>' +
-              '<a href="' + esc(full) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="شرح الدرس — صفحة ' + (i + 1) + '"></a>' +
+              '<a href="' + esc(full) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="شرح الدرس — صفحة ' + (i + 1) + '" loading="lazy" decoding="async"></a>' +
               '<figcaption>دوس على الصفحة تفتحها بحجم كامل وتكبّرها</figcaption>' +
             '</figure>';
           }).join('') + '</div>'
