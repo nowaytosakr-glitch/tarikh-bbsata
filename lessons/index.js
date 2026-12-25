@@ -21,6 +21,9 @@ window.LESSON_PAGES = {
     ] },
     '5': { title: 'الوحدة الثانية — الدرس الثاني: صمود الشعب المصري ومقاومة الاحتلال', pages: [
       { src: 'lessons/g2/l5/p1.jpg', full: 'lessons/g2/l5/p1.jpg' }, { src: 'lessons/g2/l5/p2.jpg', full: 'lessons/g2/l5/p2.jpg' }, { src: 'lessons/g2/l5/p3.jpg', full: 'lessons/g2/l5/p3.jpg' }, { src: 'lessons/g2/l5/p4.jpg', full: 'lessons/g2/l5/p4.jpg' }, { src: 'lessons/g2/l5/p5.jpg', full: 'lessons/g2/l5/p5.jpg' }, { src: 'lessons/g2/l5/p6.jpg', full: 'lessons/g2/l5/p6.jpg' }, { src: 'lessons/g2/l5/p7.jpg', full: 'lessons/g2/l5/p7.jpg' }, { src: 'lessons/g2/l5/p8.jpg', full: 'lessons/g2/l5/p8.jpg' }, { src: 'lessons/g2/l5/p9.jpg', full: 'lessons/g2/l5/p9.jpg' }, { src: 'lessons/g2/l5/p10.jpg', full: 'lessons/g2/l5/p10.jpg' }, { src: 'lessons/g2/l5/p11.jpg', full: 'lessons/g2/l5/p11.jpg' }
+    ] },
+    '6': { title: 'الوحدة الثانية — الدرس الثالث: ثورة ٢٣ يوليو والتحولات الكبرى في مصر', pages: [
+      { src: 'lessons/g2/l6/p1.jpg', full: 'lessons/g2/l6/p1.jpg' }, { src: 'lessons/g2/l6/p2.jpg', full: 'lessons/g2/l6/p2.jpg' }, { src: 'lessons/g2/l6/p3.jpg', full: 'lessons/g2/l6/p3.jpg' }, { src: 'lessons/g2/l6/p4.jpg', full: 'lessons/g2/l6/p4.jpg' }, { src: 'lessons/g2/l6/p5.jpg', full: 'lessons/g2/l6/p5.jpg' }, { src: 'lessons/g2/l6/p6.jpg', full: 'lessons/g2/l6/p6.jpg' }, { src: 'lessons/g2/l6/p7.jpg', full: 'lessons/g2/l6/p7.jpg' }, { src: 'lessons/g2/l6/p8.jpg', full: 'lessons/g2/l6/p8.jpg' }, { src: 'lessons/g2/l6/p9.jpg', full: 'lessons/g2/l6/p9.jpg' }, { src: 'lessons/g2/l6/p10.jpg', full: 'lessons/g2/l6/p10.jpg' }, { src: 'lessons/g2/l6/p11.jpg', full: 'lessons/g2/l6/p11.jpg' }, { src: 'lessons/g2/l6/p12.jpg', full: 'lessons/g2/l6/p12.jpg' }, { src: 'lessons/g2/l6/p13.jpg', full: 'lessons/g2/l6/p13.jpg' }
     ] }
   },
   g1: {}
