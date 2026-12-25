@@ -101,9 +101,14 @@
         '<div class="invite-kicker">تعلم التاريخ الوطني ببساطة</div>' +
         '<h3>اشترك، ما تضيعش وقتك — منصتنا طريقك للتفوق</h3>' +
         '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك</a>' +
-        '<button class="btn btn-line" type="button" data-act="invite-close" style="width:100%;margin-top:8px">بعدين</button>' +
+        '<button class="btn btn-line" type="button" data-act="invite-close" style="width:100%;margin-top:8px;color:#3B1350">بعدين</button>' +
       '</div>';
+    /* الكارت بيظهر بعد أول فريم كامل — عشان النص ما يتقريش فاضي لو الشاشة لسه بترسم */
+    w.style.opacity = '0';
     document.body.appendChild(w);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { w.style.opacity = '1'; });
+    });
   }
 
   function routeLock(view, p) {
