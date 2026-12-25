@@ -62,9 +62,9 @@
     if (tb) tb.style.display = on ? 'none' : '';
     document.documentElement.classList.toggle('auth-locked', on);
   }
-  function showName(name) {
-    try { var sub = document.querySelector('.brand-sub'); if (sub && name) sub.textContent = name; } catch (e) {}
+  function showName(name) {    try { var sub = document.querySelector('.brand-sub'); if (sub && name) sub.textContent = name; } catch (e) {}
   }
+  function notify() { try { window.dispatchEvent(new Event('ta3lom:auth')); } catch (e) {} }
   function gate(msg) {
     lockApp(true); css();
     var old = document.getElementById('authGate');
@@ -228,12 +228,16 @@
     oGo.addEventListener('click', ownerGo);
     oKey.addEventListener('keydown', function (e) { if (e.key === 'Enter') ownerGo(); });
   }
+  /* نقطة دخول للبرنامج: التصفح مفتوح بلا كود، والبوابة بتتفتح عند الطلب (الامتحانات/النتايج) */
+  window.TA3LOM_AUTH = {
+    open: function (msg) { gate(msg); },
+    hasToken: function () { var s = read(); return !!(s && s.token); }
+  };
   var s = read();
   if (s && s.token && s.free && s.until) {
     try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: s.units || [], exams: s.exams || [], until: s.until })); } catch (e) {}
   } else if (s && s.token && !s.free) { try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {} }
-  if (!s || !s.token) { gate(); return; }
-  function notify() { try { window.dispatchEvent(new Event('ta3lom:auth')); } catch (e) {} }
+  if (!s || !s.token) { lockApp(false); notify(); return; }
   lockApp(false);
   if (!s.owner) showName(s.name);
   apiFetch('/verify?t=' + encodeURIComponent(s.token))

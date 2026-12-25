@@ -439,3 +439,21 @@ details.q summary .qn{
 .vid-t{font-size:12.5px;font-weight:900;color:#3B2B49;margin-bottom:8px;text-align:center}
 .vid{width:100%;max-height:70vh;border-radius:11px;background:#000;display:block}
 .vid-n{font-size:10.5px;color:var(--muted);text-align:center;margin-top:6px}
+
+/* ---------- شاشة المدرس (متقفلة خلف فلاج) ---------- */
+.adm-demo{background:#FFF4D6;border:1.5px dashed rgba(184,134,43,.55);color:#6b4c12;font-size:12px;font-weight:800;padding:8px 12px;border-radius:10px;margin:6px 0 10px;text-align:center}
+.adm-lock{font-size:13px;font-weight:800;color:var(--purple);margin-bottom:8px;text-align:center}
+.adm-input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1.5px solid rgba(184,134,43,.4);background:#fff;font:600 14px/1.3 "Cairo",sans-serif;color:var(--ink)}
+.adm-tools{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+.adm-actions{display:flex;gap:8px}
+.adm-actions .btn{flex:1}
+.adm-count{font-size:12px;font-weight:800;color:var(--muted);margin:2px 0 8px;text-align:center}
+.adm-row{background:#fff;border:1.5px solid rgba(184,134,43,.3);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.adm-main{display:flex;flex-direction:column;gap:2px}
+.adm-main b{font-size:14px;color:var(--purple)}
+.adm-sub{font-size:11.5px;color:var(--muted);line-height:1.7}
+.adm-stats{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:11.5px;color:var(--ink)}
+.adm-stats b{color:var(--purple)}
+.adm-ok{color:#1d7a3d;font-weight:800}
+.adm-off{color:#a33;font-weight:800}
+.adm-att{margin-bottom:8px}

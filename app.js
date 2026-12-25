@@ -55,6 +55,13 @@
     });
   } catch (e) {}
   function routeLock(view, p) {
+    /* الامتحانات وحفظ النتيجة محتاجة كود طالب — التصفح (دروس/تلخيص/فيديوهات) مفتوح للكل */
+    if ((view === 'quiz' || view === 'essayexam') && !studentToken()) {
+      return '<div class="page-head"><p class="eyebrow">محتاج كود</p><h1>الامتحان بيتفتح بكود</h1>' +
+        '<p class="meta">الدروس والتلخيصات والفيديوهات مفتوحة للكل. الامتحانات وحفظ النتيجة بيحتاجوا كود الطالب.</p></div>' +
+        '<button class="btn btn-purple" style="width:100%" data-act="open-gate">عندك كود؟ ادخل</button>' +
+        '<div class="notice">مش معاك كود؟ من نفس الشاشة تقدر تطلب كود من أ/ عمرو.</div>' + footer();
+    }
     if (!freeOn()) return '';
     function page() {
       return '<div class="page-head"><p class="eyebrow">مقفول</p><h1>الجزء ده لسه مقفول</h1>' +
@@ -243,7 +250,9 @@
         '<div class="hero-actions">' +
           '<a class="btn" href="#/lesson/' + state.grade + '/0">ابدأ من أول درس</a>' +
           '<a class="btn btn-ghost" href="#/exams">الامتحانات</a>' +
+          (studentToken() ? '' : '<button class="btn btn-ghost" type="button" data-act="open-gate">عندك كود؟ ادخل</button>') +
         '</div>' +
+        (studentToken() ? '' : '<div class="notice" style="margin-top:10px">الدروس والتلخيصات والفيديوهات مفتوحة للكل من غير كود. الكود بيتطلب في الامتحانات وحفظ النتيجة بس — <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">اطلب كودك من هنا</b>.</div>') +
       '</section>' +
       lastHtml +
       '<div class="section-head"><h2>نتايجي</h2></div>' +
@@ -800,6 +809,181 @@
       footer();
   }
 
+  /* ---------------- لوحة الإدارة (شاشة المدرس) — المرحلة الأولى: واجهة ---------------- */
+  var adminState = { key: '', rows: null, attempts: null, loading: false, error: '', demo: false, q: '' };
+
+  function adminOn() {
+    var a = (window.APP_CONFIG || {}).admin || {};
+    return !!a.enabled;
+  }
+  function adminKeyGet() {
+    if (adminState.key) return adminState.key;
+    try { return sessionStorage.getItem('ta3lom:adminkey') || ''; } catch (e) { return ''; }
+  }
+  function adminKeySet(k) {
+    adminState.key = k || '';
+    try { sessionStorage.setItem('ta3lom:adminkey', adminState.key); } catch (e) {}
+  }
+
+  var ADMIN_DEMO = {
+    students: [
+      { full_name: 'أحمد محمود سيد', phone: '01000000001', grade: 'g2', attempts: 7, best_score: 18, last_at: '2026-12-25T21:14:00Z', active_codes: 1 },
+      { full_name: 'مريم إبراهيم حسن', phone: '01000000002', grade: 'g2', attempts: 3, best_score: 15, last_at: '2026-12-25T19:02:00Z', active_codes: 1 },
+      { full_name: 'يوسف علي عبد الله', phone: '01000000003', grade: 'g2', attempts: 1, best_score: 9, last_at: '2026-12-24T17:41:00Z', active_codes: 0 }
+    ],
+    attempts: [
+      { full_name: 'أحمد محمود سيد', title: 'الوحدة الأولى — الدرس الأول', kind: 'lesson', mcq_score: 18, mcq_total: 20, essay_score: 0, essay_max: 0, final_score: 18, final_total: 20, duration_sec: 412, created_at: '2026-12-25T21:14:00Z' },
+      { full_name: 'مريم إبراهيم حسن', title: 'الوحدة الأولى — الدرس الثاني', kind: 'lesson', mcq_score: 15, mcq_total: 20, essay_score: 0, essay_max: 0, final_score: 15, final_total: 20, duration_sec: 505, created_at: '2026-12-25T19:02:00Z' },
+      { full_name: 'يوسف علي عبد الله', title: 'امتحان الوحدة الأولى', kind: 'exam', mcq_score: 9, mcq_total: 20, essay_score: 4, essay_max: 10, final_score: 13, final_total: 30, duration_sec: 688, created_at: '2026-12-24T17:41:00Z' }
+    ]
+  };
+
+  function adminLoad() {
+    var DB = window.TA3LOM_DB;
+    if (adminState.demo) {
+      adminState.rows = ADMIN_DEMO.students;
+      adminState.attempts = ADMIN_DEMO.attempts;
+      adminState.loading = false;
+      adminState.error = '';
+      render();
+      return;
+    }
+    if (!DB || !DB.enabled()) {
+      adminState.loading = false;
+      adminState.error = 'db_disabled';
+      render();
+      return;
+    }
+    adminState.loading = true;
+    adminState.error = '';
+    render();
+    var k = adminKeyGet();
+    Promise.all([DB.adminStudents(k), DB.adminAttempts(k, 2000)]).then(function (res) {
+      var s = res[0], a = res[1];
+      adminState.loading = false;
+      if (!s || !s.ok || !s.data || !s.data.ok || !a || !a.ok || !a.data || !a.data.ok) {
+        var err = (s && s.data && s.data.error) || (s && s.error) || 'unknown';
+        adminState.error = (err === 'forbidden') ? 'forbidden' : 'load_failed';
+        if (err === 'forbidden') adminKeySet('');
+        render();
+        return;
+      }
+      adminState.rows = s.data.students || [];
+      adminState.attempts = a.data.attempts || [];
+      render();
+    });
+  }
+
+  function adminCsv() {
+    var rows = adminState.attempts || [];
+    var head = ['الطالب', 'الصف', 'النوع', 'العنوان', 'اختيار', 'من', 'مقالي', 'من', 'الدرجة النهائية', 'من', 'المدة (ثانية)', 'التاريخ'];
+    function q(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    var lines = [head.map(q).join(',')];
+    rows.forEach(function (r) {
+      var d = r.created_at ? new Date(r.created_at) : null;
+      lines.push([
+        r.full_name, r.grade, r.kind === 'exam' ? 'امتحان' : 'درس', r.title,
+        r.mcq_score, r.mcq_total, r.essay_score, r.essay_max,
+        r.final_score, r.final_total, r.duration_sec,
+        d ? (d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) : ''
+      ].map(q).join(','));
+    });
+    var csv = '\ufeff' + lines.join('\r\n');
+    try {
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'نتايج-الطلبة-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    } catch (e) {}
+  }
+
+  function adminCard(s) {
+    var best = (s.best_score == null) ? '—' : s.best_score;
+    return '<div class="adm-row">' +
+      '<div class="adm-main"><b>' + esc(s.full_name || '—') + '</b>' +
+        '<span class="adm-sub">' + esc(s.phone || 'بدون رقم') + ' · ' + (s.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + '</span></div>' +
+      '<div class="adm-stats">' +
+        '<span>أفضل درجة: <b>' + esc(best) + '</b></span>' +
+        '<span>محاولات: <b>' + esc(s.attempts || 0) + '</b></span>' +
+        '<span>آخر محاولة: <b>' + (s.last_at ? esc(fmtWhen(s.last_at)) : '—') + '</b></span>' +
+        (Number(s.active_codes) ? '<span class="adm-ok">كود فعّال</span>' : '<span class="adm-off">بدون كود</span>') +
+      '</div></div>';
+  }
+
+  function viewAdmin(p) {
+    setActiveTab('');
+    if (!adminOn()) {
+      return '<div class="page-head"><h1>مش متاح</h1><p class="meta">الشاشة دي متقفلة.</p></div>' +
+        '<button class="btn ghost" data-act="back">رجوع</button>';
+    }
+    var demo = (p && p[1] === 'demo');
+    if (demo !== adminState.demo) { adminState.demo = demo; adminState.rows = null; adminState.attempts = null; adminState.error = ''; }
+    var key = adminKeyGet();
+
+    var head = '<div class="page-head"><p class="eyebrow">شاشة المدرس</p><h1>الطلبة والنتايج</h1>' +
+      '<p class="meta">قايمة الطلبة، درجة كل واحد، آخر محاولة، عدد المحاولات، وتصدير Excel</p></div>' +
+      (demo ? '<div class="adm-demo">بيانات تجريبية للتصميم — مش نتايج حقيقية</div>' : '');
+
+    if (!demo && !key) {
+      return head +
+        '<div class="card">' +
+          '<div class="adm-lock">ادخل مفتاح الإدارة عشان تشوف النتايج</div>' +
+          '<input id="admKey" class="adm-input" type="password" placeholder="مفتاح الإدارة" autocomplete="off">' +
+          '<button class="btn btn-purple" style="width:100%;margin-top:10px" data-act="adm-login">دخول</button>' +
+          (adminState.error === 'forbidden' ? '<div class="saved-note bad">المفتاح غلط — جرّب تاني.</div>' : '') +
+        '</div>' +
+        '<button class="btn ghost" data-act="back">رجوع</button>';
+    }
+
+    var body;
+    if (adminState.loading) {
+      body = '<div class="notice">بيحمّل النتايج…</div>';
+    } else if (adminState.error === 'db_disabled') {
+      body = '<div class="card"><b>قاعدة البيانات مش مربوطة</b><div class="adm-sub">الشاشة جاهزة، بس محتاجة مشروع Supabase يتفتح ويتشغّل عليه db/schema.sql، وبعدها يتحط الرابط والمفتاح في db-config.js.</div></div>' +
+        '<a class="btn btn-line" style="width:100%" href="#/admin/demo">شوف الشكل ببيانات تجريبية</a>';
+    } else if (adminState.error) {
+      body = '<div class="card"><b>مش قادر أجيب النتايج دلوقتي</b><div class="adm-sub">جرّب تحديث الصفحة، أو ادخل المفتاح تاني.</div></div>' +
+        '<button class="btn btn-line" style="width:100%" data-act="adm-refresh">حاول تاني</button>';
+    } else if (adminState.rows === null) {
+      body = '<div class="notice">جاهز…</div>';
+      setTimeout(adminLoad, 0);
+    } else {
+      var q = adminState.q.trim();
+      var rows = adminState.rows.filter(function (s) {
+        return !q || String(s.full_name || '').indexOf(q) >= 0 || String(s.phone || '').indexOf(q) >= 0;
+      });
+      var attempts = (adminState.attempts || []).slice(0, 15);
+      body =
+        '<div class="adm-tools">' +
+          '<input id="admQ" class="adm-input" type="search" placeholder="دوّر باسم الطالب أو رقمه" value="' + esc(adminState.q) + '">' +
+          '<div class="adm-actions">' +
+            '<button class="btn btn-line" data-act="adm-refresh">تحديث</button>' +
+            '<button class="btn btn-purple" data-act="adm-export">تصدير Excel</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="adm-count">' + rows.length + ' طالب · ' + (adminState.attempts || []).length + ' محاولة</div>' +
+        (rows.length ? rows.map(adminCard).join('') : '<div class="notice">مفيش طالب مطابق.</div>') +
+        '<div class="section-head"><h2>آخر المحاولات</h2><span class="link">' + attempts.length + '</span></div>' +
+        (attempts.length
+          ? attempts.map(function (r) {
+              return '<div class="card adm-att"><b>' + esc(r.full_name || '—') + '</b>' +
+                '<div class="adm-sub">' + esc(r.title || '') + ' · ' + (r.kind === 'exam' ? 'امتحان' : 'درس') + '</div>' +
+                '<div class="adm-stats"><span>اختيار: <b>' + esc(r.mcq_score) + '/' + esc(r.mcq_total) + '</b></span>' +
+                  (Number(r.essay_max) ? '<span>مقالي: <b>' + esc(r.essay_score) + '/' + esc(r.essay_max) + '</b></span>' : '') +
+                  '<span>الكل: <b>' + esc(r.final_score) + '/' + esc(r.final_total) + '</b></span>' +
+                  (r.duration_sec ? '<span>الوقت: <b>' + Math.round(r.duration_sec / 60) + ' د</b></span>' : '') +
+                  '<span>' + esc(fmtWhen(r.created_at)) + '</span></div></div>';
+            }).join('')
+          : '<div class="notice">مفيش محاولات لسه.</div>') +
+        '<button class="btn ghost" data-act="adm-logout">خروج من الشاشة</button>';
+    }
+
+    return head + body + footer();
+  }
+
   function viewAbout() {
     setActiveTab('about');
     var st = stats(state.grade);
@@ -879,18 +1063,49 @@
     var tok = studentToken();
     if (!tok) { quiz.saved = 'noauth'; return; }
     var chosen = quiz.questions.map(function (q, i) { var a = quiz.answers[i]; return a == null ? -1 : a; });
+    var correct = quiz.answers.filter(function (a, i) { return a === quiz.questions[i].correct; }).length;
     quiz.saved = 'saving';
-    apiPost('/result/save', {
-      token: tok, grade: quiz.grade, type: quiz.type, idx: quiz.idx,
-      title: quiz.title, chosen: chosen
-    }).then(function (d) {
-      quiz.saved = (d && d.ok) ? 'ok' : 'fail';
-      if (d && d.ok) quiz.savedResult = d.result;
-      if (quiz.done) render();
-    }).catch(function () {
-      quiz.saved = 'fail';
-      if (quiz.done) render();
-    });
+
+    // ١) الطريقة القديمة (السيرفر الحالي) — زي ما هي بالحرف
+    function legacy() {
+      return apiPost('/result/save', {
+        token: tok, grade: quiz.grade, type: quiz.type, idx: quiz.idx,
+        title: quiz.title, chosen: chosen
+      }).then(function (d) {
+        quiz.saved = (d && d.ok) ? 'ok' : 'fail';
+        if (d && d.ok) quiz.savedResult = d.result;
+        if (quiz.done) render();
+      }).catch(function () {
+        quiz.saved = 'fail';
+        if (quiz.done) render();
+      });
+    }
+
+    // ٢) لو قاعدة البيانات مربوطة: احفظ فيها، ولو فشلت ارجع للطريقة القديمة
+    var DB = window.TA3LOM_DB;
+    if (DB && DB.enabled()) {
+      DB.saveAttempt(tok, {
+        grade: quiz.grade,
+        kind: quiz.type,
+        lesson_idx: quiz.type === 'lesson' ? quiz.idx : null,
+        exam_idx: quiz.type === 'exam' ? quiz.idx : null,
+        title: quiz.title,
+        mcq_score: correct, mcq_total: quiz.questions.length,
+        final_score: correct, final_total: quiz.questions.length,
+        answers: chosen.map(function (c, i) { return { i: i, chosen: c }; })
+      }).then(function (d) {
+        if (d && d.ok) {
+          quiz.saved = 'ok';
+          quiz.savedResult = { score: correct, total: quiz.questions.length };
+          if (quiz.done) render();
+          return;
+        }
+        legacy();
+      });
+      return;
+    }
+
+    legacy();
   }
 
   function savedNote() {
@@ -959,18 +1174,76 @@
     if (!items.length) { if (msg) msg.textContent = 'اكتب إجابة سؤال واحد على الأقل.'; return; }
     btn.disabled = true;
     if (msg) msg.textContent = 'بيتحفظ…';
-    apiPost('/result/save', {
-      token: tok, grade: essayCtx.grade, type: essayCtx.type, idx: essayCtx.idx,
-      title: essayCtx.title, essays: items
-    }).then(function (d) {
-      btn.disabled = false;
-      if (d && d.ok) {
-        if (msg) msg.innerHTML = 'اتحفظت عند أ/ عمرو. تقييمك التقديري في المقالي: <b>' + d.result.essay.score + ' من ' + d.result.essay.max + '</b> — <a href="#/myresults">شوف نتايجي</a>';
-      } else if (msg) msg.textContent = 'مش قادر أحفظ دلوقتي. جرّب تاني.';
-    }).catch(function () {
-      btn.disabled = false;
-      if (msg) msg.textContent = 'مشكلة في الشبكة — جرّب تاني.';
-    });
+
+    function legacyEssaySave() {
+      return apiPost('/result/save', {
+        token: tok, grade: essayCtx.grade, type: essayCtx.type, idx: essayCtx.idx,
+        title: essayCtx.title, essays: items
+      }).then(function (d) {
+        btn.disabled = false;
+        if (d && d.ok) {
+          if (msg) msg.innerHTML = 'اتحفظت عند أ/ عمرو. تقييمك التقديري في المقالي: <b>' + d.result.essay.score + ' من ' + d.result.essay.max + '</b> — <a href="#/myresults">شوف نتايجي</a>';
+        } else if (msg) msg.textContent = 'مش قادر أحفظ دلوقتي. جرّب تاني.';
+      }).catch(function () {
+        btn.disabled = false;
+        if (msg) msg.textContent = 'مشكلة في الشبكة — جرّب تاني.';
+      });
+    }
+
+    var DB = window.TA3LOM_DB;
+    if (DB && DB.enabled()) {
+      var tot = items.reduce(function (s, i) { return s + (i.score || 0); }, 0);
+      var mx = items.reduce(function (s, i) { return s + (i.max || 0); }, 0);
+      DB.saveAttempt(tok, {
+        grade: essayCtx.grade,
+        kind: essayCtx.type,
+        lesson_idx: essayCtx.type === 'lesson' ? essayCtx.idx : null,
+        exam_idx: essayCtx.type === 'exam' ? essayCtx.idx : null,
+        title: essayCtx.title,
+        essay_score: tot, essay_max: mx,
+        final_score: tot, final_total: mx,
+        essays: items.map(function (i) {
+          return { qi: i.qi, answer: i.text, score: i.score, max: i.max, covered: i.covered };
+        })
+      }).then(function (d) {
+        if (d && d.ok) {
+          btn.disabled = false;
+          if (msg) msg.innerHTML = 'اتحفظت. تقييمك التقديري في المقالي: <b>' + tot + ' من ' + mx + '</b> — <a href="#/myresults">شوف نتايجي</a>';
+          return;
+        }
+        legacyEssaySave();
+      });
+      return;
+    }
+
+    legacyEssaySave();
+  }
+
+  function resultsHtml(list) {
+    if (!list.length) return '<div class="notice">مفيش محاولات مسجلة لسه. ابدأ من تبويب الامتحانات.</div>';
+    return list.map(function (r) {
+      var mcq = (r.mcq && r.mcq.total) ? (r.mcq.score + '/' + r.mcq.total) : null;
+      var ess = (r.essay && r.essay.max) ? (r.essay.score + '/' + r.essay.max) : null;
+      var fin = (r.final && r.final.total != null) ? (r.final.score + '/' + r.final.total) : null;
+      return '<div class="card result-row"><b>' + esc(r.title || 'محاولة') + '</b>' +
+        '<div class="row-sub">' + esc(fmtWhen(r.ts)) + '</div>' +
+        '<div class="rrow">' +
+          (mcq ? '<span>اختيار: <b>' + mcq + '</b></span>' : '') +
+          (ess ? '<span>مقالي (تقديري): <b>' + ess + '</b></span>' : '') +
+          (fin ? '<span>الكل: <b>' + fin + '</b></span>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+
+  /* توحيد شكل المحاولة اللي جاية من قاعدة البيانات مع الشكل القديم */
+  function normalizeDbResult(r) {
+    return {
+      title: r.title,
+      ts: r.created_at,
+      mcq: (r.mcq_total ? { score: r.mcq_score, total: r.mcq_total } : null),
+      essay: (Number(r.essay_max) ? { score: r.essay_score, max: r.essay_max } : null),
+      final: { score: r.final_score, total: r.final_total }
+    };
   }
 
   function viewMyResults() {
@@ -978,29 +1251,35 @@
     var tok = studentToken();
     var inner = '<div class="notice">بيحمّل…</div>';
     if (tok) {
-      apiFetch('/results/mine?t=' + encodeURIComponent(tok))
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
+      var DB = window.TA3LOM_DB;
+      var done = false;
+
+      function legacyLoad() {
+        apiFetch('/results/mine?t=' + encodeURIComponent(tok))
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var box = document.getElementById('myResults');
+            if (!box) return;
+            if (!d || !d.ok) { box.innerHTML = '<div class="notice">مش قادر أجيب نتايجك دلوقتي — جرّب تحديث الصفحة.</div>'; return; }
+            box.innerHTML = resultsHtml(d.results || []);
+          })
+          .catch(function () {
+            var box = document.getElementById('myResults');
+            if (box) box.innerHTML = '<div class="notice">مشكلة في الشبكة — جرّب تحديث الصفحة.</div>';
+          });
+      }
+
+      if (DB && DB.enabled()) {
+        DB.myResults(tok, 100).then(function (d) {
+          done = true;
           var box = document.getElementById('myResults');
           if (!box) return;
-          if (!d || !d.ok) { box.innerHTML = '<div class="notice">مش قادر أجيب نتايجك دلوقتي — جرّب تحديث الصفحة.</div>'; return; }
-          if (!d.results.length) { box.innerHTML = '<div class="notice">مفيش محاولات مسجلة لسه. ابدأ من تبويب الامتحانات.</div>'; return; }
-          box.innerHTML = d.results.map(function (r) {
-            var mcq = (r.mcq && r.mcq.total) ? (r.mcq.score + '/' + r.mcq.total) : null;
-            var ess = r.essay ? (r.essay.score + '/' + r.essay.max) : null;
-            return '<div class="card result-row"><b>' + esc(r.title) + '</b>' +
-              '<div class="row-sub">' + esc(fmtWhen(r.ts)) + '</div>' +
-              '<div class="rrow">' +
-                (mcq ? '<span>اختيار: <b>' + mcq + '</b></span>' : '') +
-                (ess ? '<span>مقالي (تقديري): <b>' + ess + '</b></span>' : '') +
-                '<span>الكل: <b>' + r.final.score + '/' + r.final.total + '</b></span>' +
-              '</div></div>';
-          }).join('');
-        })
-        .catch(function () {
-          var box = document.getElementById('myResults');
-          if (box) box.innerHTML = '<div class="notice">مشكلة في الشبكة — جرّب تحديث الصفحة.</div>';
+          if (!d || !d.ok || !d.data || !d.data.ok) { legacyLoad(); return; }
+          box.innerHTML = resultsHtml((d.data.results || []).map(normalizeDbResult));
         });
+      } else {
+        legacyLoad();
+      }
     } else {
       inner = '<div class="notice">ادخل بكود الطالب عشان تشوف نتايجك.</div>';
     }
@@ -1155,6 +1434,8 @@
       html = viewSummary(p[1], p[2]);
     } else if (view === 'bank') {
       html = viewBank();
+    } else if (view === 'admin') {
+      html = viewAdmin(p);
     } else if (view === 'about') {
       html = viewAbout();
     } else if (view === 'soon') {
@@ -1193,6 +1474,10 @@
     if (!btn) return;
     var act = btn.dataset.act;
     if (act === 'back') { history.length > 1 ? history.back() : (location.hash = '#/home'); return; }
+    if (act === 'open-gate') {
+      if (window.TA3LOM_AUTH && window.TA3LOM_AUTH.open) window.TA3LOM_AUTH.open();
+      return;
+    }
     if (act === 'gate-submit') { submitGate(); return; }
     if (act === 'ask-code') { try { localStorage.removeItem('ta3lom:free:v1'); localStorage.removeItem('ta3lom:student:v1'); } catch (e) {} location.reload(); return; }
     if (act === 'gate-lock') { try { localStorage.removeItem('ta3lom:unlocked'); } catch (e) {} render(); return; }
@@ -1209,6 +1494,18 @@
     }
     if (act === 'essay-eval') { evalEssay(btn); return; }
     if (act === 'essay-save') { saveEssayResult(btn); return; }
+    if (act === 'adm-login') {
+      var ki = document.getElementById('admKey');
+      var kv = ki ? ki.value.trim() : '';
+      if (!kv) return;
+      adminKeySet(kv);
+      adminState.error = '';
+      adminLoad();
+      return;
+    }
+    if (act === 'adm-refresh') { adminState.rows = null; adminState.attempts = null; adminLoad(); return; }
+    if (act === 'adm-export') { adminCsv(); return; }
+    if (act === 'adm-logout') { adminKeySet(''); adminState.rows = null; adminState.attempts = null; adminState.error = ''; render(); return; }
     if (!quiz) return;
     if (act === 'quiz-answer') {
       if (quiz.answers.length > quiz.i) return;
@@ -1238,11 +1535,20 @@
   });
 
   window.addEventListener('hashchange', render);
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'admQ') { adminState.q = e.target.value || ''; render(); }
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
     if (document.activeElement && document.activeElement.id === 'gateInput') {
       e.preventDefault();
       submitGate();
+      return;
+    }
+    if (document.activeElement && document.activeElement.id === 'admKey') {
+      e.preventDefault();
+      var btn = document.querySelector('[data-act="adm-login"]');
+      if (btn) btn.click();
     }
   });
 
