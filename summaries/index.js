@@ -5,18 +5,18 @@
 window.SUMMARIES = {
   g2: [
     { unit: 1, title: 'الوحدة الأولى', subtitle: 'مصر بين الماضي والحاضر',
-      video: { src: 'videos/g2/u1/summary.mp4', poster: 'videos/g2/u1/poster.jpg', title: 'تلخيص الوحدة الأولى — فيديو (٣١ ثانية)' },
+      video: { src: 'videos/g2/u1/summary.mp4', poster: 'videos/g2/u1/poster.webp', title: 'تلخيص الوحدة الأولى — فيديو (٣١ ثانية)' },
       pages: [
-      { src: 'summaries/g2/u1/p1.jpg', full: 'summaries/g2/u1/p1.png' },
-      { src: 'summaries/g2/u1/p2.jpg', full: 'summaries/g2/u1/p2.png' }
+      { src: 'summaries/g2/u1/p1.webp', full: 'summaries/g2/u1/p1.png' },
+      { src: 'summaries/g2/u1/p2.webp', full: 'summaries/g2/u1/p2.png' }
     ] },
     { unit: 2, title: 'الوحدة الثانية', subtitle: 'تحولات القوة وبناء الوعي بمصر',
       pages: [
-      { src: 'summaries/g2/u2/p1.jpg', full: 'summaries/g2/u2/p1.jpg' },
-      { src: 'summaries/g2/u2/p2.jpg', full: 'summaries/g2/u2/p2.jpg' },
-      { src: 'summaries/g2/u2/p3.jpg', full: 'summaries/g2/u2/p3.jpg' },
-      { src: 'summaries/g2/u2/p4.jpg', full: 'summaries/g2/u2/p4.jpg' },
-      { src: 'summaries/g2/u2/p5.jpg', full: 'summaries/g2/u2/p5.jpg' }
+      { src: 'summaries/g2/u2/p1.webp', full: 'summaries/g2/u2/p1.webp' },
+      { src: 'summaries/g2/u2/p2.webp', full: 'summaries/g2/u2/p2.webp' },
+      { src: 'summaries/g2/u2/p3.webp', full: 'summaries/g2/u2/p3.webp' },
+      { src: 'summaries/g2/u2/p4.webp', full: 'summaries/g2/u2/p4.webp' },
+      { src: 'summaries/g2/u2/p5.webp', full: 'summaries/g2/u2/p5.webp' }
     ] }
   ],
   g1: []
