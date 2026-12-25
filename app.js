@@ -498,6 +498,11 @@
       '<div class="part wait">' + partIcon('video') +
         '<b>فيديوهات الشرح</b><small>مستنية لينك فيديو الدرس (يوتيوب / تليجرام) أو ملف الفيديو</small>' +
         '<span class="pchip wait">⏳</span></div>' +
+      (sumEntry
+        ? '<a class="part cta" href="#/summary/' + esc(grade) + '/' + esc(String(sumEntry.unit)) + '">' + partIcon('q') +
+            '<b>تلخيص الوحدة</b><small>' + esc(sumEntry.title) + ' — الخرايط الذهنية والتواريخ والمفاهيم</small>' +
+            '<span class="pchip ok">افتح التلخيص ✓</span></a>'
+        : '') +
       '</div>';
 
     var unitNo = null;
@@ -515,14 +520,23 @@
           '<span>تلخيص</span></a>'
       : '';
     return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
-      '<div class="page-head' + (sumCorner ? ' has-corner' : '') + '">' + sumCorner +
+      '<div class="page-head">' +
         '<p class="eyebrow">' + esc(eyebrow) + '</p>' +
         '<h1>' + esc(title) + '</h1>' +
         '<p class="meta">' + p.mcq + ' سؤال اختيار من متعدد · ' + p.essay + ' سؤال مقالي</p>' +
         (topics ? '<div class="chips">' + topics + '</div>' : '') +
       '</div>' +
-      '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">4 حاجات</span></div>' +
+      '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">' + (sumEntry ? '5 حاجات' : '4 حاجات') + '</span></div>' +
       parts +
+      (sumEntry
+        ? '<div class="section-head"><h2>تلخيص الوحدة</h2><span class="link">' + (sumEntry.pages || []).length + ' صفحة</span></div>' +
+          '<div class="sum-strip">' +
+            (sumEntry.pages || []).map(function (pg) {
+              var src = (typeof pg === 'string') ? pg : pg.src;
+              return '<a class="sum-thumb" href="#/summary/' + esc(grade) + '/' + esc(String(sumEntry.unit)) + '"><img src="' + esc(src) + '" alt="تلخيص" loading="lazy"></a>';
+            }).join('') +
+          '</div>'
+        : '') +
       secsHtml +
       '<div class="section-head"><h2>أسئلة الاختيار من متعدد</h2><span class="link">' + p.mcq + '</span></div>' +
       qHtml +
