@@ -26,11 +26,19 @@ esz=$(wc -c < explanations.js)
 [ "$esz" -gt 1000000 ] || fail "explanations.js حجمه مش منطقي: $esz"
 
 # 5) كل بلوب في الكوميت الحالي مطابق للملف على القرص (يمنع بلوبات الأصفار)
-for f in data.js explanations.js index.html sw.js style.css app.js; do
+for f in data.js explanations.js index.html sw.js style.css app.js summaries/index.js lessons/index.js videos/index.js; do
   [ -f "$f" ] || continue
   a=$(git hash-object "$f")
   b=$(git rev-parse "HEAD:$f" 2>/dev/null || echo "none")
   [ "$a" = "$b" ] || fail "بلوب $f في الكوميت مختلف عن الملف (ممكن يكون أصفار) — أعد كتابته"
+done
+
+# 6) ملفات المانيفست مش فاضية ولا أصفار
+for f in summaries/index.js lessons/index.js videos/index.js; do
+  [ -f "$f" ] || continue
+  nz=$(tr -d '\0' < "$f" | wc -c)
+  [ "$nz" -gt 100 ] || fail "$f فاضي أو أصفار ($nz بايت بعد شيل الأصفار)"
+  grep -q "window\." "$f" || fail "$f مش فيه تعريف window.*"
 done
 
 echo "OK: v=$V | params=$n | data.js=$sz | explanations.js=$esz"
