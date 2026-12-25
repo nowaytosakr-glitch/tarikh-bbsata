@@ -494,6 +494,10 @@
           '<span>تلخيص</span></a>'
       : '';
 
+    var lpAll = (window.LESSON_PAGES || {})[grade] || {};
+    var lessonPages = lpAll[String(idx)] || null;
+    var lpPages = (lessonPages && lessonPages.pages) ? lessonPages.pages : [];
+
     var examPart = p.exam
       ? '<a class="part cta" href="#/quiz/' + grade + '/lesson/' + idx + '">' + partIcon('exam') +
           '<b>الامتحان الإلكتروني</b><small>' + p.mcq + ' سؤال اختيار بتصحيح فوري ونتيجة في الآخر</small>' +
@@ -503,9 +507,13 @@
           '<span class="pchip wait">⏳</span></div>';
 
     var parts = '<div class="parts">' +
-      '<div class="part wait">' + partIcon('memo') +
-        '<b>المذكرة والشرح</b><small>مستنية ملف مذكرة الدرس (Word أو PDF) يتحوّل لصفحات جوه التطبيق</small>' +
-        '<span class="pchip wait">⏳</span></div>' +
+      (lpPages.length
+        ? '<div class="part ok">' + partIcon('memo') +
+            '<b>المذكرة والشرح</b><small>' + lpPages.length + ' صفحة شرح — تحت في قسم «الشرح»</small>' +
+            '<span class="pchip ok">جاهزة ✓</span></div>'
+        : '<div class="part wait">' + partIcon('memo') +
+            '<b>المذكرة والشرح</b><small>مستنية ملف مذكرة الدرس (Word أو PDF) يتحوّل لصفحات جوه التطبيق</small>' +
+            '<span class="pchip wait">⏳</span></div>') +
       '<div class="part ok">' + partIcon('q') +
         '<b>الأسئلة</b><small>' + p.mcq + ' اختيار من متعدد · ' + p.essay + ' مقالي — تحت في نفس الصفحة</small>' +
         '<span class="pchip ok">جاهزة ✓</span></div>' +
@@ -529,6 +537,18 @@
       '</div>' +
       '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">' + (sumEntry ? '5 حاجات' : '4 حاجات') + '</span></div>' +
       parts +
+      '<div class="section-head" id="sec-sharh"><h2>الشرح</h2><span class="link">' + (lpPages.length ? lpPages.length + ' صفحة' : 'لسه') + '</span></div>' +
+      (lpPages.length
+        ? '<div class="sum-pages">' + lpPages.map(function (pg, i) {
+            var src = (typeof pg === 'string') ? pg : pg.src;
+            var full = (typeof pg === 'string') ? pg : (pg.full || pg.src);
+            return '<figure class="sum-page">' +
+              '<div class="sum-page-n">صفحة ' + (i + 1) + ' من ' + lpPages.length + '</div>' +
+              '<a href="' + esc(full) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="شرح الدرس — صفحة ' + (i + 1) + '"></a>' +
+              '<figcaption>دوس على الصفحة تفتحها بحجم كامل وتكبّرها</figcaption>' +
+            '</figure>';
+          }).join('') + '</div>'
+        : '<div class="card soon-card">صفحات شرح الدرس هتتنزل هنا أول ما تيجي — كل درس في مكانه.</div>') +
       (sumEntry
         ? '<div class="section-head"><h2>تلخيص الوحدة</h2><span class="link">' + (sumEntry.pages || []).length + ' صفحة</span></div>' +
           '<div class="sum-strip">' +
