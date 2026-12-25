@@ -410,12 +410,11 @@ details.q summary .qn{
 .sum-card-tx b{font-size:14.5px;color:#3B2B49}
 .sum-card-tx span{font-size:11.5px;color:var(--muted);margin-top:2px}
 .sum-card-n{font-size:11px;color:var(--gold);font-weight:800;flex:0 0 auto}
-.sum-viewer{margin:10px -4px 0}
-.sum-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;gap:10px;padding:0 4px 4px}
-.sum-page{flex:0 0 100%;scroll-snap-align:center;margin:0;display:flex;flex-direction:column;gap:6px}
+.sum-pages{display:flex;flex-direction:column;gap:16px;margin:10px 0 14px}
+.sum-page{margin:0;display:flex;flex-direction:column;gap:6px}
+.sum-page-n{font-size:11px;font-weight:800;color:var(--gold);text-align:center;letter-spacing:.2px}
 .sum-page img{width:100%;height:auto;border-radius:12px;border:1.5px solid rgba(184,134,43,.35);background:#fff;display:block}
 .sum-page figcaption{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.6}
-.sum-hint{font-size:11px;color:var(--muted);text-align:center;margin:8px 0 12px}
 
 .sum-card.soon{opacity:.85}
 .sum-card.soon .sum-card-n{color:var(--muted)}

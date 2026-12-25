@@ -313,18 +313,20 @@
         '<button class="btn ghost" data-act="back">رجوع</button>';
     }
     var pages = u.pages || [];
-    var slides = pages.map(function (src, i) {
+    var slides = pages.map(function (pg, i) {
+      var src = (typeof pg === 'string') ? pg : pg.src;
+      var full = (typeof pg === 'string') ? pg : (pg.full || pg.src);
       return '<figure class="sum-page">' +
-        '<a href="' + esc(src) + '" target="_blank" rel="noopener">' +
-          '<img src="' + esc(src) + '" alt="ملخص ' + esc(u.title) + ' — صفحة ' + (i + 1) + '" loading="lazy">' +
+        '<div class="sum-page-n">صفحة ' + (i + 1) + ' من ' + pages.length + '</div>' +
+        '<a href="' + esc(full) + '" target="_blank" rel="noopener">' +
+          '<img src="' + esc(src) + '" alt="ملخص ' + esc(u.title) + ' — صفحة ' + (i + 1) + '">' +
         '</a>' +
-        '<figcaption>صفحة ' + (i + 1) + ' من ' + pages.length + ' · دوس عليها تفتحها بحجم كامل وتكبّرها</figcaption>' +
+        '<figcaption>دوس على الصفحة تفتحها بحجم كامل وتكبّرها</figcaption>' +
       '</figure>';
     }).join('');
     return '<div class="page-head"><p class="eyebrow">' + esc(GRADES[g].name) + '</p>' +
-      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + '</p></div>' +
-      '<div class="sum-viewer"><div class="sum-track">' + slides + '</div></div>' +
-      '<p class="sum-hint">اسحب يمين وشمال للتنقل بين الصفحات</p>' +
+      '<h1>' + esc(u.title) + '</h1><p class="meta">' + esc(u.subtitle || '') + ' · ' + pages.length + ' صفحة</p></div>' +
+      '<div class="sum-pages">' + slides + '</div>' +
       '<button class="btn ghost" data-act="back">رجوع للملخصات</button>';
   }
 
