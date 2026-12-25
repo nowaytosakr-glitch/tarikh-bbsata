@@ -25,6 +25,7 @@
   } catch (e) {}
 
   var quiz = null;
+  var lastView = "";
   var CFG = window.APP_CONFIG || {};
   var GATE = CFG.gate || { enabled: false, salt: '', hash: '' };
   var FREE = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:free:v1') || 'null'); } catch (e) { return null; } })();
@@ -54,9 +55,60 @@
       try { render(); } catch (e) {}
     });
   } catch (e) {}
+  /* ---------------- الأسبوع المجاني + دعوة الاشتراك ---------------- */
+  var FW = load('ta3lom:fw');
+  var FW_SESSION = (function () { try { return sessionStorage.getItem('ta3lom:fw:s'); } catch (e) { return null; } })();
+  var WA_SUB = 'https://wa.me/201200964098?text=' + encodeURIComponent('عايز أشترك في منصة التاريخ الوطني');
+
+  function fwLoad() {
+    apiFetch('/free/config')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        FW = { active: !!d.active, start: d.start || 0, end: d.end || 0, at: Date.now() };
+        save('ta3lom:fw', FW);
+        if (FW_SESSION === null) {
+          FW_SESSION = FW.active ? '1' : '0';
+          try { sessionStorage.setItem('ta3lom:fw:s', FW_SESSION); } catch (e) {}
+        }
+        render();
+      })
+      .catch(function () {});
+  }
+  /* الجلسة اللي بدأت والأسبوع مفتوح تكمّل لحد ما الصفحة تتقفل — مفيش قطع فجائي */
+  function fwOn() {
+    if (FW_SESSION === '1') return true;
+    return !!(FW && FW.active && (!FW.end || Date.now() < FW.end));
+  }
+  function fwUntilText() {
+    if (!FW || !FW.end) return '';
+    try { return new Date(FW.end).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); } catch (e) { return ''; }
+  }
+
+  function invSeen(k) { try { return sessionStorage.getItem('ta3lom:inv:' + k) === '1'; } catch (e) { return true; } }
+  function invMark(k) { try { sessionStorage.setItem('ta3lom:inv:' + k, '1'); } catch (e) {} }
+
+  function showInvite(kind) {
+    if (!fwOn() || invSeen(kind)) return;
+    invMark(kind);
+    var old = document.getElementById('inviteWrap');
+    if (old) old.parentNode.removeChild(old);
+    var w = document.createElement('div');
+    w.id = 'inviteWrap';
+    w.className = 'invite-wrap';
+    w.innerHTML =
+      '<div class="invite-card">' +
+        '<div class="invite-kicker">تعلم التاريخ الوطني ببساطة</div>' +
+        '<h3>اشترك، ما تضيعش وقتك — منصتنا طريقك للتفوق</h3>' +
+        '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك</a>' +
+        '<button class="btn btn-ghost" type="button" data-act="invite-close" style="width:100%;margin-top:8px">بعدين</button>' +
+      '</div>';
+    document.body.appendChild(w);
+  }
+
   function routeLock(view, p) {
     /* الامتحانات وحفظ النتيجة محتاجة كود طالب — التصفح (دروس/تلخيص/فيديوهات) مفتوح للكل */
-    if ((view === 'quiz' || view === 'essayexam') && !studentToken()) {
+    if ((view === 'quiz' || view === 'essayexam') && !studentToken() && !fwOn()) {
       return '<div class="page-head"><p class="eyebrow">محتاج كود</p><h1>الامتحان بيتفتح بكود</h1>' +
         '<p class="meta">الدروس والتلخيصات والفيديوهات مفتوحة للكل. الامتحانات وحفظ النتيجة بيحتاجوا كود الطالب.</p></div>' +
         '<button class="btn btn-purple" style="width:100%" data-act="open-gate">عندك كود؟ ادخل</button>' +
@@ -252,7 +304,9 @@
           '<a class="btn btn-ghost" href="#/exams">الامتحانات</a>' +
           (studentToken() ? '' : '<button class="btn btn-ghost" type="button" data-act="open-gate">عندك كود؟ ادخل</button>') +
         '</div>' +
-        (studentToken() ? '' : '<div class="notice" style="margin-top:10px">الدروس والتلخيصات والفيديوهات مفتوحة للكل من غير كود. الكود بيتطلب في الامتحانات وحفظ النتيجة بس — <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">اطلب كودك من هنا</b>.</div>') +
+        (studentToken() ? '' : (fwOn()
+          ? '<div class="notice" style="margin-top:10px">الأسبوع المجاني شغال — كل الدروس والامتحانات مفتوحة من غير كود' + (fwUntilText() ? ' لحد ' + esc(fwUntilText()) : '') + '.</div>'
+          : '<div class="notice" style="margin-top:10px">الدروس والتلخيصات والفيديوهات مفتوحة للكل من غير كود. الكود بيتطلب في الامتحانات وحفظ النتيجة بس — <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">اطلب كودك من هنا</b>.</div>')) +
       '</section>' +
       lastHtml +
       '<div class="section-head"><h2>نتايجي</h2></div>' +
@@ -1446,6 +1500,11 @@
     var lkHtml = routeLock(view, p);
     if (lkHtml) html = lkHtml;
     app.innerHTML = html;
+    /* دعوة الاشتراك — ٣ مواضع بس، ومفيش مقاطعة وهو بيحل */
+    if (lastView === 'lesson' && view !== 'lesson') setTimeout(function () { showInvite('lesson'); }, 400);
+    if (view === 'home') setTimeout(function () { showInvite('entry'); }, 700);
+    if (view === 'quiz' && quiz && quiz.done) setTimeout(function () { showInvite('exam'); }, 900);
+    lastView = view;
     if (!p.length) setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (view === 'summary') {
@@ -1474,6 +1533,11 @@
     if (!btn) return;
     var act = btn.dataset.act;
     if (act === 'back') { history.length > 1 ? history.back() : (location.hash = '#/home'); return; }
+    if (act === 'invite-close') {
+      var iw = document.getElementById('inviteWrap');
+      if (iw) iw.parentNode.removeChild(iw);
+      return;
+    }
     if (act === 'open-gate') {
       if (window.TA3LOM_AUTH && window.TA3LOM_AUTH.open) window.TA3LOM_AUTH.open();
       return;
@@ -1554,6 +1618,7 @@
 
   setGrade(state.grade);
   render();
+  fwLoad();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

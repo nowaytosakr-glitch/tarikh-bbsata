@@ -71,7 +71,7 @@
     if (old) old.parentNode.removeChild(old);
     var g = document.createElement('div');
     g.id = 'authGate';
-    g.innerHTML = '<div class="glogo"><img src="assets/icon-192.png" alt=""></div>' +
+    g.innerHTML = '<div class="glogo"><img src="assets/icon-192.png" alt="شعار المنصة" width="58" height="58" loading="eager" decoding="sync"></div>' +
       '<h1>تعلم التاريخ الوطني ببساطة</h1>' +
       '<p>اكتب كود الدخول اللي بعتهولك أ/ عمرو أحمد صقر</p>' +
       '<div class="box"><input id="authCode" type="text" inputmode="text" autocomplete="one-time-code" placeholder="XXXX-XXXX" maxlength="12">' +
