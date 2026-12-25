@@ -18,6 +18,9 @@ window.LESSON_PAGES = {
     ] },
     '4': { title: 'الوحدة الثانية — الدرس الأول: سياسات فرنسا في مصر', pages: [
       { src: 'lessons/g2/l4/p1.jpg', full: 'lessons/g2/l4/p1.jpg' }, { src: 'lessons/g2/l4/p2.jpg', full: 'lessons/g2/l4/p2.jpg' }, { src: 'lessons/g2/l4/p3.jpg', full: 'lessons/g2/l4/p3.jpg' }, { src: 'lessons/g2/l4/p4.jpg', full: 'lessons/g2/l4/p4.jpg' }, { src: 'lessons/g2/l4/p5.jpg', full: 'lessons/g2/l4/p5.jpg' }, { src: 'lessons/g2/l4/p6.jpg', full: 'lessons/g2/l4/p6.jpg' }, { src: 'lessons/g2/l4/p7.jpg', full: 'lessons/g2/l4/p7.jpg' }, { src: 'lessons/g2/l4/p8.jpg', full: 'lessons/g2/l4/p8.jpg' }
+    ] },
+    '5': { title: 'الوحدة الثانية — الدرس الثاني: صمود الشعب المصري ومقاومة الاحتلال', pages: [
+      { src: 'lessons/g2/l5/p1.jpg', full: 'lessons/g2/l5/p1.jpg' }, { src: 'lessons/g2/l5/p2.jpg', full: 'lessons/g2/l5/p2.jpg' }, { src: 'lessons/g2/l5/p3.jpg', full: 'lessons/g2/l5/p3.jpg' }, { src: 'lessons/g2/l5/p4.jpg', full: 'lessons/g2/l5/p4.jpg' }, { src: 'lessons/g2/l5/p5.jpg', full: 'lessons/g2/l5/p5.jpg' }, { src: 'lessons/g2/l5/p6.jpg', full: 'lessons/g2/l5/p6.jpg' }, { src: 'lessons/g2/l5/p7.jpg', full: 'lessons/g2/l5/p7.jpg' }, { src: 'lessons/g2/l5/p8.jpg', full: 'lessons/g2/l5/p8.jpg' }, { src: 'lessons/g2/l5/p9.jpg', full: 'lessons/g2/l5/p9.jpg' }, { src: 'lessons/g2/l5/p10.jpg', full: 'lessons/g2/l5/p10.jpg' }, { src: 'lessons/g2/l5/p11.jpg', full: 'lessons/g2/l5/p11.jpg' }
     ] }
   },
   g1: {}
