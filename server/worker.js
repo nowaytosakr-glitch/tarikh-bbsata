@@ -21,6 +21,99 @@ function cors(o) {
     'Vary': 'Origin'
   };
 }
+
+/* ---------- طبقة التخزين: D1 أولًا وKV احتياطي ----------
+ * كل قراءة تروح D1، ولو D1 مش موجود أو رجّع خطأ نروح KV.
+ * كل كتابة تروح D1، ولو نجحت بنكتب KV كمان (احتياطي) طول ما cfg:d1dual مش '0'.
+ * مفاتيح الحماية من التكرار (rl:/b:) بتبقى على KV لأن لها صلاحية زمنية.
+ */
+let SCHEMA_READY = null;
+async function ensureSchema(db) {
+  if (!SCHEMA_READY) {
+    SCHEMA_READY = db.prepare('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, ts INTEGER NOT NULL)').run()
+      .then(() => db.prepare('CREATE INDEX IF NOT EXISTS kv_k ON kv(k)').run())
+      .catch((e) => { SCHEMA_READY = null; throw e; });
+  }
+  return SCHEMA_READY;
+}
+function makeStore(env) {
+  const K = env.STUDENTS;
+  const db = env.DB || null;
+  const d1 = {
+    async get(k) {
+      await ensureSchema(db);
+      const r = await db.prepare('SELECT v FROM kv WHERE k = ?1').bind(k).first();
+      return r ? r.v : null;
+    },
+    async put(k, v) {
+      await ensureSchema(db);
+      await db.prepare('INSERT INTO kv (k, v, ts) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = ?2, ts = ?3').bind(k, v, Date.now()).run();
+    },
+    async del(k) {
+      await ensureSchema(db);
+      await db.prepare('DELETE FROM kv WHERE k = ?1').bind(k).run();
+    },
+    async list(prefix, cursor) {
+      await ensureSchema(db);
+      const like = prefix.replace(/[\\%_]/g, (m) => '\\' + m) + '%';
+      const st = cursor
+        ? db.prepare("SELECT k FROM kv WHERE k LIKE ?1 ESCAPE '\\' AND k > ?2 ORDER BY k LIMIT 1000").bind(like, cursor)
+        : db.prepare("SELECT k FROM kv WHERE k LIKE ?1 ESCAPE '\\' ORDER BY k LIMIT 1000").bind(like);
+      const rows = (await st.all()).results || [];
+      const keys = rows.map((r) => ({ name: r.k }));
+      return { keys: keys, list_complete: keys.length < 1000, cursor: keys.length ? keys[keys.length - 1].name : undefined };
+    }
+  };
+  const kvOnly = (k, opts) => (opts && opts.expirationTtl) || /^(rl|b):/.test(k);
+  let dual = true;
+  return {
+    async get(k) {
+      if (db && !kvOnly(k)) {
+        try { const v = await d1.get(k); if (v !== null) return v; } catch (e) {}
+      }
+      return K.get(k);
+    },
+    async put(k, v, opts) {
+      let ok = false;
+      if (db && !kvOnly(k, opts)) {
+        try { await d1.put(k, v); ok = true; } catch (e) { ok = false; }
+      }
+      if (!ok || dual) return K.put(k, v, opts);
+      return undefined;
+    },
+    async delete(k) {
+      if (db && !kvOnly(k)) { try { await d1.del(k); } catch (e) {} }
+      return K.delete(k);
+    },
+    async list(o) {
+      o = o || {};
+      const prefix = o.prefix || '';
+      const cursor = o.cursor || '';
+      if (!db) return K.list(o);
+      let names = [];
+      try { const r = await d1.list(prefix, cursor); names = r.keys.map((x) => x.name); } catch (e) { return K.list(o); }
+      try {
+        const all = [];
+        let cur;
+        let guard = 0;
+        do {
+          const r = await K.list({ prefix: prefix, cursor: cur });
+          for (const k of r.keys) all.push(k.name);
+          cur = r.list_complete ? null : r.cursor;
+          guard++;
+        } while (cur && guard < 10);
+        const set = {};
+        for (const n of all.concat(names)) set[n] = 1;
+        names = Object.keys(set).sort();
+      } catch (e) {}
+      names = names.filter((n) => !cursor || n > cursor).sort();
+      const page = names.slice(0, 1000);
+      return { keys: page.map((n) => ({ name: n })), list_complete: page.length < 1000, cursor: page.length ? page[page.length - 1] : undefined };
+    }
+  };
+}
+function kv(env) { return makeStore(env); }
+
 const json = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, h) });
 
 async function sha(s) {
@@ -66,7 +159,7 @@ function phoneKey(p) { return digitsOnly(p).slice(-10); }
 const FREE_DEFAULT = { enabled: false, start: 0, end: 0, units: ['u1', 'u2'], exams: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25] };
 async function freeCfg(env) {
   let c = null;
-  try { c = JSON.parse((await env.STUDENTS.get('cfg:freeweek')) || 'null'); } catch (e) { c = null; }
+  try { c = JSON.parse((await kv(env).get('cfg:freeweek')) || 'null'); } catch (e) { c = null; }
   const cfg = Object.assign({}, FREE_DEFAULT, c || {});
   cfg.units = Array.isArray(cfg.units) ? cfg.units.map(String) : FREE_DEFAULT.units.slice();
   cfg.exams = Array.isArray(cfg.exams) ? cfg.exams.map(Number).filter(x => !isNaN(x)) : [];
@@ -93,13 +186,13 @@ function adminKeyFrom(req, body) {
 /* رقم المتابعة -> معرّف الطلب (مع بحث احتياطي لو لسه ماوصلش لنسخة KV المحلية) */
 async function idByTracking(env, trk) {
   if (!trk) return '';
-  const direct = (await env.STUDENTS.get('t:' + trk)) || '';
+  const direct = (await kv(env).get('t:' + trk)) || '';
   if (direct) return direct;
   let cursor;
   do {
-    const r = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+    const r = await kv(env).list({ prefix: 'q:', cursor: cursor });
     for (const k of r.keys) {
-      const raw = await env.STUDENTS.get(k.name);
+      const raw = await kv(env).get(k.name);
       if (!raw) continue;
       try { const q = JSON.parse(raw); if (String(q.tracking) === String(trk)) return q.id; } catch (e) {}
     }
@@ -109,11 +202,11 @@ async function idByTracking(env, trk) {
 }
 async function audit(env, entry) {
   const k = 'a:' + String(entry.t).padStart(15, '0') + ':' + Math.random().toString(36).slice(2, 6);
-  await env.STUDENTS.put(k, JSON.stringify(entry));
+  await kv(env).put(k, JSON.stringify(entry));
 }
 /* إصدار كود لطلب — مستخدم من اللوحة ومن /admin/issue */
 async function issueFor(env, id, via) {
-  const raw = await env.STUDENTS.get('q:' + id);
+  const raw = await kv(env).get('q:' + id);
   if (!raw) return { ok: false, error: 'notfound' };
   const qrec = JSON.parse(raw);
   if (qrec.code) return { ok: true, request: qrec, already: true };
@@ -121,14 +214,14 @@ async function issueFor(env, id, via) {
   /* كود واحد لكل رقم موبايل: لو الرقم له كود قبل كده، نرجّع نفسه ونسجّل الطلب كمكرر */
   const pk = phoneKey(qrec.phone);
   if (pk) {
-    let sid = (await env.STUDENTS.get('p:' + pk)) || '';
+    let sid = (await kv(env).get('p:' + pk)) || '';
     if (!sid) {
       /* بحث احتياطي لو الفهرس لسه ماانتشرش: أي طلب قديم بنفس الرقم وله كود */
       let cursor;
       do {
-        const rr = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+        const rr = await kv(env).list({ prefix: 'q:', cursor: cursor });
         for (const k of rr.keys) {
-          const rawq = await env.STUDENTS.get(k.name);
+          const rawq = await kv(env).get(k.name);
           if (!rawq) continue;
           try {
             const q2 = JSON.parse(rawq);
@@ -137,10 +230,10 @@ async function issueFor(env, id, via) {
         }
         cursor = rr.list_complete ? null : rr.cursor;
       } while (cursor && !sid);
-      if (sid) await env.STUDENTS.put('p:' + pk, sid);
+      if (sid) await kv(env).put('p:' + pk, sid);
     }
     if (sid) {
-      const sraw = await env.STUDENTS.get('s:' + sid);
+      const sraw = await kv(env).get('s:' + sid);
       if (sraw) {
         const srec = JSON.parse(sraw);
         qrec.status = 'issued';
@@ -150,7 +243,7 @@ async function issueFor(env, id, via) {
         qrec.duplicateOf = srec.id;
         qrec.issuedAt = now0;
         qrec.issuedBy = via;
-        await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+        await kv(env).put('q:' + id, JSON.stringify(qrec));
         await audit(env, { t: now0, action: 'issue_duplicate', reqId: id, tracking: qrec.tracking, student: qrec.name, code: srec.code, via: via });
         return { ok: true, request: qrec, student: srec, duplicate: true };
       }
@@ -158,16 +251,16 @@ async function issueFor(env, id, via) {
   }
   let code = genCode();
   let guard = 0;
-  while (await env.STUDENTS.get('c:' + (await sha(code))) && guard++ < 5) code = genCode();
+  while (await kv(env).get('c:' + (await sha(code))) && guard++ < 5) code = genCode();
   const sid = crypto.randomUUID();
   const now = Date.now();
   const srec = { id: sid, name: qrec.name, code: code, active: true, created: now, logins: 0, phone: qrec.phone, grade: qrec.grade };
-  await env.STUDENTS.put('s:' + sid, JSON.stringify(srec));
-  await env.STUDENTS.put('c:' + (await sha(code)), sid);
+  await kv(env).put('s:' + sid, JSON.stringify(srec));
+  await kv(env).put('c:' + (await sha(code)), sid);
   qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid;
   qrec.issuedAt = now; qrec.issuedBy = via;
-  await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
-  if (phoneKey(qrec.phone)) await env.STUDENTS.put('p:' + phoneKey(qrec.phone), sid);
+  await kv(env).put('q:' + id, JSON.stringify(qrec));
+  if (phoneKey(qrec.phone)) await kv(env).put('p:' + phoneKey(qrec.phone), sid);
   await audit(env, { t: now, action: 'issue', reqId: id, tracking: qrec.tracking, student: qrec.name, code: code, via: via });
   return { ok: true, request: qrec, student: srec };
 }
@@ -199,9 +292,9 @@ async function allResults(env) {
   const out = [];
   let cursor;
   do {
-    const r = await env.STUDENTS.list({ prefix: 'r:', cursor: cursor });
+    const r = await kv(env).list({ prefix: 'r:', cursor: cursor });
     for (const k of r.keys) {
-      const raw = await env.STUDENTS.get(k.name);
+      const raw = await kv(env).get(k.name);
       if (raw) { try { out.push(JSON.parse(raw)); } catch (e) {} }
     }
     cursor = r.list_complete ? null : r.cursor;
@@ -214,7 +307,14 @@ async function handle(req, env) {
   const url = new URL(req.url);
   const H = cors(req.headers.get('Origin') || '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
-  if (url.pathname === '/health') return json({ ok: true, v: 2 }, 200, H);
+  if (url.pathname === '/health') {
+    const st = { ok: true, v: 3, db: !!env.DB };
+    if (env.DB) {
+      try { await ensureSchema(env.DB); const r = await env.DB.prepare('SELECT count(*) AS n FROM kv').first(); st.rows = r ? r.n : 0; }
+      catch (e) { st.dbError = String(e && e.message || e).slice(0, 120); }
+    }
+    return json(st, 200, H);
+  }
   let body = {};
   if (req.method === 'POST') { try { body = await req.json(); } catch (e) { body = {}; } }
 
@@ -222,12 +322,12 @@ async function handle(req, env) {
   if (url.pathname === '/login') {
     const code = String(body.code || '').trim().toUpperCase();
     if (!code) return json({ ok: false, error: 'empty' }, 400, H);
-    const id = await env.STUDENTS.get('c:' + (await sha(code)));
+    const id = await kv(env).get('c:' + (await sha(code)));
     if (!id) return json({ ok: false, error: 'invalid' }, 401, H);
-    const rec = JSON.parse((await env.STUDENTS.get('s:' + id)) || '{}');
+    const rec = JSON.parse((await kv(env).get('s:' + id)) || '{}');
     if (!rec.active) return json({ ok: false, error: 'revoked' }, 403, H);
     rec.lastLogin = Date.now(); rec.logins = (rec.logins || 0) + 1;
-    await env.STUDENTS.put('s:' + id, JSON.stringify(rec));
+    await kv(env).put('s:' + id, JSON.stringify(rec));
     const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id });
     return json({ ok: true, name: rec.name, token: token }, 200, H);
   }
@@ -236,13 +336,13 @@ async function handle(req, env) {
     const d = await readToken(url.searchParams.get('t'), env.SIGNING_KEY);
     if (!d) return json({ ok: false }, 401, H);
     if (d.r === 'owner') {
-      const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
+      const eff = (await kv(env).get('cfg:adminkey')) || env.ADMIN_KEY || '';
       const want = (await sha('owner:' + eff)).slice(0, 16);
       if (!eff || d.k !== want) return json({ ok: false }, 401, H);
       return json({ ok: true, name: 'المالك', owner: true }, 200, H);
     }
     if (!d.i) return json({ ok: false }, 401, H);
-    const rec = JSON.parse((await env.STUDENTS.get('s:' + d.i)) || 'null');
+    const rec = JSON.parse((await kv(env).get('s:' + d.i)) || 'null');
     if (!rec || !rec.active) return json({ ok: false }, 401, H);
     if (d.f) {
       const fsx = freeState(await freeCfg(env));
@@ -267,27 +367,27 @@ async function handle(req, env) {
     if (fphone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
     const nowF = Date.now();
     const pkF = phoneKey(fphone);
-    let sidF = await env.STUDENTS.get('p:' + pkF);
+    let sidF = await kv(env).get('p:' + pkF);
     let isNew = false;
     if (!sidF) {
       isNew = true;
       sidF = 'f' + nowF.toString(36) + Math.random().toString(36).slice(2, 8);
       const srecNew = { id: sidF, name: fname, phone: fphone, grade: fgrade, active: true, free: true, source: 'freeweek', createdAt: nowF, lastLogin: nowF, logins: 1 };
-      await env.STUDENTS.put('s:' + sidF, JSON.stringify(srecNew));
-      await env.STUDENTS.put('p:' + pkF, sidF);
+      await kv(env).put('s:' + sidF, JSON.stringify(srecNew));
+      await kv(env).put('p:' + pkF, sidF);
     } else {
-      const srecOld = JSON.parse((await env.STUDENTS.get('s:' + sidF)) || '{}');
+      const srecOld = JSON.parse((await kv(env).get('s:' + sidF)) || '{}');
       if (srecOld.active === false) return json({ ok: false, error: 'revoked' }, 403, H);
       srecOld.lastLogin = nowF; srecOld.logins = (srecOld.logins || 0) + 1;
       if (!srecOld.name && fname) srecOld.name = fname;
-      await env.STUDENTS.put('s:' + sidF, JSON.stringify(srecOld));
+      await kv(env).put('s:' + sidF, JSON.stringify(srecOld));
     }
     if (isNew) {
       const ridF = 'fw' + nowF.toString(36) + Math.random().toString(36).slice(2, 6);
       const trkF = genTracking();
       const qrecF = { id: ridF, tracking: trkF, name: fname, phone: fphone, grade: fgrade, message: 'دخول مجاني (أسبوع)', status: 'issued', source: 'freeweek', createdAt: nowF, issuedAt: nowF };
-      await env.STUDENTS.put('q:' + ridF, JSON.stringify(qrecF));
-      await env.STUDENTS.put('t:' + trkF, ridF);
+      await kv(env).put('q:' + ridF, JSON.stringify(qrecF));
+      await kv(env).put('t:' + trkF, ridF);
     }
     const daysF = Math.max(1, Math.ceil((fs2.end - nowF) / 86400000) + 1);
     const tokenF = await makeToken(fname, env.SIGNING_KEY, daysF, { i: sidF, f: 1 });
@@ -295,7 +395,7 @@ async function handle(req, env) {
   }
 
   if (url.pathname === '/owner') {
-    const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
+    const eff = (await kv(env).get('cfg:adminkey')) || env.ADMIN_KEY || '';
     if (!eff || String(body.key || '') !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
     const kh = (await sha('owner:' + eff)).slice(0, 16);
     const token = await makeToken('المالك', env.SIGNING_KEY, 400, { r: 'owner', k: kh });
@@ -306,7 +406,7 @@ async function handle(req, env) {
   if (url.pathname === '/result/save') {
     const d = await readToken(body.token, env.SIGNING_KEY);
     if (!d || !d.i || d.r === 'owner') return json({ ok: false, error: 'auth' }, 401, H);
-    const srec = JSON.parse((await env.STUDENTS.get('s:' + d.i)) || 'null');
+    const srec = JSON.parse((await kv(env).get('s:' + d.i)) || 'null');
     if (!srec || !srec.active) return json({ ok: false, error: 'auth' }, 401, H);
     const grade = body.grade === 'g2' ? 'g2' : 'g1';
     const type = body.type === 'exam' ? 'exam' : 'lesson';
@@ -352,7 +452,7 @@ async function handle(req, env) {
       essay: essay, answers: answers, essayTexts: essayTexts,
       ts: ts, graded: 'server'
     });
-    await env.STUDENTS.put(resultKey(srec.id, ts), JSON.stringify(rec));
+    await kv(env).put(resultKey(srec.id, ts), JSON.stringify(rec));
     return json({ ok: true, result: publicResult(rec, false) }, 200, H);
   }
 
@@ -362,9 +462,9 @@ async function handle(req, env) {
     const out = [];
     let cursor;
     do {
-      const r = await env.STUDENTS.list({ prefix: 'r:' + d.i + ':', cursor: cursor });
+      const r = await kv(env).list({ prefix: 'r:' + d.i + ':', cursor: cursor });
       for (const k of r.keys) {
-        const raw = await env.STUDENTS.get(k.name);
+        const raw = await kv(env).get(k.name);
         if (raw) { try { out.push(publicResult(JSON.parse(raw), false)); } catch (e) {} }
       }
       cursor = r.list_complete ? null : r.cursor;
@@ -377,9 +477,9 @@ async function handle(req, env) {
   if (url.pathname === '/request/create') {
     const ip = req.headers.get('CF-Connecting-IP') || 'na';
     const bucket = 'rl:req:' + ip + ':' + Math.floor(Date.now() / 600000);
-    const n = parseInt((await env.STUDENTS.get(bucket)) || '0', 10);
+    const n = parseInt((await kv(env).get(bucket)) || '0', 10);
     if (n >= 6) return json({ ok: false, error: 'too_many' }, 429, H);
-    await env.STUDENTS.put(bucket, String(n + 1), { expirationTtl: 900 });
+    await kv(env).put(bucket, String(n + 1), { expirationTtl: 900 });
     const name = clip(body.name, 80).trim();
     const phone = digitsOnly(body.phone);
     const grade = clip(body.grade, 40).trim();
@@ -390,9 +490,9 @@ async function handle(req, env) {
     const ts = Date.now();
     /* طالب واحد = طلب واحد في اليوم: لو نفس الرقم له طلب النهاردة نرجّع نفس الطلب */
     const dayKey = 'd:' + cairoDay(ts) + ':' + (phoneKey(phone) || phone);
-    const prevId = await env.STUDENTS.get(dayKey);
+    const prevId = await kv(env).get(dayKey);
     if (prevId) {
-      const prevRaw = await env.STUDENTS.get('q:' + prevId);
+      const prevRaw = await kv(env).get('q:' + prevId);
       if (prevRaw) {
         let prev = null;
         try { prev = JSON.parse(prevRaw); } catch (e) {}
@@ -402,9 +502,9 @@ async function handle(req, env) {
     const id = 'q_' + ts.toString(36) + Math.random().toString(36).slice(2, 6);
     const tracking = genTracking();
     const rec = { id: id, name: name, phone: phone, grade: grade, message: msg, status: 'pending', tracking: tracking, ts: ts };
-    await env.STUDENTS.put('q:' + id, JSON.stringify(rec));
-    await env.STUDENTS.put('t:' + tracking, id);
-    await env.STUDENTS.put(dayKey, id, { expirationTtl: 172800 });
+    await kv(env).put('q:' + id, JSON.stringify(rec));
+    await kv(env).put('t:' + tracking, id);
+    await kv(env).put(dayKey, id, { expirationTtl: 172800 });
     return json({ ok: true, id: id, tracking: tracking }, 200, H);
   }
 
@@ -414,7 +514,7 @@ async function handle(req, env) {
     if (!id && trk) id = await idByTracking(env, trk);
     const phone = phoneKey(body.phone);
     if (!id || phone.length < 10) return json({ ok: false, error: 'args' }, 400, H);
-    const raw = await env.STUDENTS.get('q:' + id);
+    const raw = await kv(env).get('q:' + id);
     if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
     const rec = JSON.parse(raw);
     if (phoneKey(rec.phone) !== phoneKey(phone)) return json({ ok: false, error: 'notfound' }, 404, H);
@@ -423,20 +523,20 @@ async function handle(req, env) {
 
   /* ---------------- الإدارة ---------------- */
   if (url.pathname === '/admin/setup') {
-    const existing = await env.STUDENTS.get('cfg:adminkey');
+    const existing = await kv(env).get('cfg:adminkey');
     if (existing) return json({ ok: false, error: 'already_set' }, 409, H);
     const k = String(body.key || '').trim();
     if (k.length < 8) return json({ ok: false, error: 'short' }, 400, H);
-    await env.STUDENTS.put('cfg:adminkey', k);
+    await kv(env).put('cfg:adminkey', k);
     return json({ ok: true }, 200, H);
   }
   if (url.pathname === '/admin/status') {
-    const existing = await env.STUDENTS.get('cfg:adminkey');
+    const existing = await kv(env).get('cfg:adminkey');
     return json({ ok: true, needsSetup: !existing }, 200, H);
   }
   if (url.pathname.indexOf('/admin/') === 0) {
     const auth = adminKeyFrom(req, body);
-    const eff = (await env.STUDENTS.get('cfg:adminkey')) || env.ADMIN_KEY || '';
+    const eff = (await kv(env).get('cfg:adminkey')) || env.ADMIN_KEY || '';
     if (!eff || auth.key !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
     const via = auth.via;
     const action = url.pathname.slice(7);
@@ -444,9 +544,9 @@ async function handle(req, env) {
       const out = [];
       let cursor;
       do {
-        const r = await env.STUDENTS.list({ prefix: 's:', cursor: cursor });
+        const r = await kv(env).list({ prefix: 's:', cursor: cursor });
         for (const k of r.keys) {
-          const rec = JSON.parse((await env.STUDENTS.get(k.name)) || '{}');
+          const rec = JSON.parse((await kv(env).get(k.name)) || '{}');
           out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null });
         }
         cursor = r.list_complete ? null : r.cursor;
@@ -458,29 +558,29 @@ async function handle(req, env) {
       const name = String(body.name || '').trim();
       if (!name) return json({ ok: false, error: 'name_required' }, 400, H);
       let code = String(body.code || '').trim().toUpperCase();
-      if (!code) { do { code = genCode(); } while (await env.STUDENTS.get('c:' + (await sha(code)))); }
+      if (!code) { do { code = genCode(); } while (await kv(env).get('c:' + (await sha(code)))); }
       const id = crypto.randomUUID();
       const rec = { id, name, code, active: true, created: Date.now(), logins: 0 };
-      await env.STUDENTS.put('s:' + id, JSON.stringify(rec));
-      await env.STUDENTS.put('c:' + (await sha(code)), id);
+      await kv(env).put('s:' + id, JSON.stringify(rec));
+      await kv(env).put('c:' + (await sha(code)), id);
       return json({ ok: true, student: rec }, 200, H);
     }
     if (action === 'revoke' || action === 'restore') {
       const id = String(body.id || '');
-      const raw = await env.STUDENTS.get('s:' + id);
+      const raw = await kv(env).get('s:' + id);
       if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
       const rec = JSON.parse(raw);
       rec.active = action === 'restore';
-      await env.STUDENTS.put('s:' + id, JSON.stringify(rec));
+      await kv(env).put('s:' + id, JSON.stringify(rec));
       return json({ ok: true, student: rec }, 200, H);
     }
     if (action === 'delete') {
       const id = String(body.id || '');
-      const raw = await env.STUDENTS.get('s:' + id);
+      const raw = await kv(env).get('s:' + id);
       if (raw) {
         const rec = JSON.parse(raw);
-        if (rec.code) await env.STUDENTS.delete('c:' + (await sha(rec.code)));
-        await env.STUDENTS.delete('s:' + id);
+        if (rec.code) await kv(env).delete('c:' + (await sha(rec.code)));
+        await kv(env).delete('s:' + id);
       }
       return json({ ok: true }, 200, H);
     }
@@ -501,7 +601,7 @@ async function handle(req, env) {
       }
       rec.edited = { at: Date.now(), by: 'owner' };
       recompute(rec);
-      await env.STUDENTS.put(resultKey(rec.sid, rec.ts), JSON.stringify(rec));
+      await kv(env).put(resultKey(rec.sid, rec.ts), JSON.stringify(rec));
       return json({ ok: true, result: publicResult(rec, true) }, 200, H);
     }
     if (action === 'result/delete') {
@@ -509,16 +609,16 @@ async function handle(req, env) {
       const list = await allResults(env);
       const rec = list.find(r => r.id === id);
       if (!rec) return json({ ok: false, error: 'notfound' }, 404, H);
-      await env.STUDENTS.delete(resultKey(rec.sid, rec.ts));
+      await kv(env).delete(resultKey(rec.sid, rec.ts));
       return json({ ok: true }, 200, H);
     }
     if (action === 'requests') {
       const out = [];
       let cursor;
       do {
-        const r = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+        const r = await kv(env).list({ prefix: 'q:', cursor: cursor });
         for (const k of r.keys) {
-          const raw = await env.STUDENTS.get(k.name);
+          const raw = await kv(env).get(k.name);
           if (raw) { try { out.push(JSON.parse(raw)); } catch (e) {} }
         }
         cursor = r.list_complete ? null : r.cursor;
@@ -536,9 +636,9 @@ async function handle(req, env) {
       const out = [];
       let cursor;
       do {
-        const r = await env.STUDENTS.list({ prefix: 'q:', cursor: cursor });
+        const r = await kv(env).list({ prefix: 'q:', cursor: cursor });
         for (const k of r.keys) {
-          const raw = await env.STUDENTS.get(k.name);
+          const raw = await kv(env).get(k.name);
           if (!raw) continue;
           let q; try { q = JSON.parse(raw); } catch (e) { continue; }
           if (q.status !== 'pending') continue;
@@ -562,9 +662,9 @@ async function handle(req, env) {
       const out = [];
       let cursor;
       do {
-        const r = await env.STUDENTS.list({ prefix: 'a:', cursor: cursor });
+        const r = await kv(env).list({ prefix: 'a:', cursor: cursor });
         for (const k of r.keys) {
-          const raw = await env.STUDENTS.get(k.name);
+          const raw = await kv(env).get(k.name);
           if (raw) { try { out.push(JSON.parse(raw)); } catch (e) {} }
         }
         cursor = r.list_complete ? null : r.cursor;
@@ -574,20 +674,20 @@ async function handle(req, env) {
     }
     if (action === 'request/delete') {
       const id = String(body.id || '');
-      const raw = await env.STUDENTS.get('q:' + id);
+      const raw = await kv(env).get('q:' + id);
       if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
       const qrec = JSON.parse(raw);
-      if (qrec.tracking) await env.STUDENTS.delete('t:' + qrec.tracking);
-      await env.STUDENTS.delete('q:' + id);
+      if (qrec.tracking) await kv(env).delete('t:' + qrec.tracking);
+      await kv(env).delete('q:' + id);
       return json({ ok: true }, 200, H);
     }
     if (action === 'request/reject') {
       const id = String(body.id || '');
-      const raw = await env.STUDENTS.get('q:' + id);
+      const raw = await kv(env).get('q:' + id);
       if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
       const qrec = JSON.parse(raw);
       qrec.status = 'rejected'; qrec.issuedAt = Date.now(); qrec.issuedBy = via;
-      await env.STUDENTS.put('q:' + id, JSON.stringify(qrec));
+      await kv(env).put('q:' + id, JSON.stringify(qrec));
       await audit(env, { t: qrec.issuedAt, action: 'reject', reqId: id, tracking: qrec.tracking, student: qrec.name, via: via });
       return json({ ok: true, request: qrec }, 200, H);
     }
@@ -601,7 +701,7 @@ async function handle(req, env) {
         units: Array.isArray(body.units) ? body.units.map(String) : curF.units,
         exams: Array.isArray(body.exams) ? body.exams.map(Number) : curF.exams
       };
-      await env.STUDENTS.put('cfg:freeweek', JSON.stringify(nxF));
+      await kv(env).put('cfg:freeweek', JSON.stringify(nxF));
       await audit(env, { t: Date.now(), action: 'freeweek_set', by: via, cfg: nxF });
       return json({ ok: true, config: nxF, state: freeState(nxF) }, 200, H);
     }
@@ -614,4 +714,8 @@ async function handle(req, env) {
   return json({ ok: false, error: 'notfound' }, 404, H);
 }
 
-addEventListener('fetch', function (event) { event.respondWith(handle(event.request, { STUDENTS: STUDENTS, SIGNING_KEY: SIGNING_KEY, ADMIN_KEY: ADMIN_KEY })); });
+export default {
+  async fetch(request, env, ctx) {
+    return handle(request, { STUDENTS: env.STUDENTS, DB: env.DB || null, SIGNING_KEY: env.SIGNING_KEY, ADMIN_KEY: env.ADMIN_KEY });
+  }
+};

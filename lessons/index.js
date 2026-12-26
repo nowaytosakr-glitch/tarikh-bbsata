@@ -34,6 +34,9 @@ window.LESSON_PAGES = {
 ,
   '10': { title: 'الوحدة الثالثة — الدرس الثاني: حركات التحرر الوطني ضد الاحتلال البريطاني والإسباني في العالم العربي', pages: [
       { src: 'lessons/g2/l9/p1.webp', full: 'lessons/g2/l9/p1.webp' }, { src: 'lessons/g2/l9/p2.webp', full: 'lessons/g2/l9/p2.webp' }, { src: 'lessons/g2/l9/p3.webp', full: 'lessons/g2/l9/p3.webp' }, { src: 'lessons/g2/l9/p4.webp', full: 'lessons/g2/l9/p4.webp' }, { src: 'lessons/g2/l9/p5.webp', full: 'lessons/g2/l9/p5.webp' }, { src: 'lessons/g2/l9/p6.webp', full: 'lessons/g2/l9/p6.webp' }, { src: 'lessons/g2/l9/p7.webp', full: 'lessons/g2/l9/p7.webp' }
+    ] },
+  '11': { title: 'الوحدة الثالثة — الدرس الثالث: مرتكزات الدور المصري إقليميًا ودوليًا', pages: [
+      { src: 'lessons/g2/l10/p1.webp', full: 'lessons/g2/l10/p1.webp' }, { src: 'lessons/g2/l10/p2.webp', full: 'lessons/g2/l10/p2.webp' }, { src: 'lessons/g2/l10/p3.webp', full: 'lessons/g2/l10/p3.webp' }, { src: 'lessons/g2/l10/p4.webp', full: 'lessons/g2/l10/p4.webp' }, { src: 'lessons/g2/l10/p5.webp', full: 'lessons/g2/l10/p5.webp' }, { src: 'lessons/g2/l10/p6.webp', full: 'lessons/g2/l10/p6.webp' }
     ] }
   },
   g1: {}
