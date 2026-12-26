@@ -60,17 +60,28 @@
   var FW_SESSION = (function () { try { return sessionStorage.getItem('ta3lom:fw:s'); } catch (e) { return null; } })();
   var WA_SUB = 'https://wa.me/201200964098?text=' + encodeURIComponent('عايز أشترك في منصة التاريخ الوطني');
 
-  /* ---------------- الدروس المفتوحة مجانًا ----------------
-   * المكان الوحيد اللي بيتحكم في المجاني: كل درس مش في القايمة دي بيفتح شاشة «اشترك الآن».
-   * تانية ثانوي: 0 و1 (الوحدة الأولى درس ١ و٢) + 4 و5 (الوحدة التانية درس ١ و٢).
-   * أولى ثانوي: 0 و1 (درس ١ و٢).
+  /* ---------------- المجاني: وحدة كاملة ----------------
+   * المكان الوحيد اللي بيتحكم في المجاني: FREE_UNITS.
+   * دلوقتي: الوحدة الأولى من تانية ثانوي (دروسها + فيديوهاتها + تلخيصها + امتحانات دروسها).
    */
-  var FREE_LESSONS = { g2: [0, 1, 4, 5], g1: [0, 1] };
-  /* فيديو شاشة الاشتراك — سيبها فاضية لحد ما عمرو يبعت الفيديو، وبعدها حط المسار هنا بس */
+  var FREE_UNITS = { g2: [0] };
+  /* فيديو صفحة الاشتراك — سيبها فاضية لحد ما عمرو يبعت الفيديو */
   var SUB_VIDEO = '';
+  function unitOfLessonIdx(grade, idx) {
+    if (grade !== 'g2') return -1;
+    var off = 0, us = g2Units();
+    for (var i = 0; i < us.length; i++) {
+      var n = (us[i].lessons || []).length;
+      if (parseInt(idx, 10) < off + n) return i;
+      off += n;
+    }
+    return -1;
+  }
   function isFreeLesson(grade, idx) {
-    var a = FREE_LESSONS[grade] || [];
-    return a.indexOf(parseInt(idx, 10)) >= 0;
+    return (FREE_UNITS[grade] || []).indexOf(unitOfLessonIdx(grade, idx)) >= 0;
+  }
+  function isFreeSummary(grade, unitIdx) {
+    return grade === 'g2' && (FREE_UNITS.g2 || []).indexOf(parseInt(unitIdx, 10)) >= 0;
   }
   function paywall(what) {
     var slot = SUB_VIDEO
@@ -79,7 +90,16 @@
     return '<div class="page-head"><p class="eyebrow">للمشتركين</p><h1>اشترك الآن</h1>' +
       '<p class="meta">' + what + ' متاح للمشتركين. اشترك وافتح كل الدروس والامتحانات والتلخيصات.</p></div>' +
       slot +
-      '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك على واتساب</a>' +
+      '<a class="btn btn-purple" style="width:100%" href="#/subscribe">اشترك الآن</a>' +
+      '<a class="btn btn-line" style="width:100%;margin-top:8px" href="' + WA_SUB + '" target="_blank" rel="noopener">كلمني على واتساب</a>' +
+      '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="request-code">اطلب كود</button>' +
+      '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="open-gate">عندك كود؟ ادخل</button>' + footer();
+  }
+  function examLock(what) {
+    return '<div class="page-head"><p class="eyebrow">بالاشتراك</p><h1>' + esc(what || 'الامتحان ده') + ' بالاشتراك</h1>' +
+      '<p class="meta">وحدة كاملة مجانية: الدروس والفيديوهات والتلخيص وامتحانات الدروس — من غير كود. الامتحانات الشاملة بالاشتراك.</p></div>' +
+      '<a class="btn btn-purple" style="width:100%" href="#/subscribe">اشترك الآن</a>' +
+      '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="request-code">اطلب كود</button>' +
       '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="open-gate">عندك كود؟ ادخل</button>' + footer();
   }
 
@@ -135,17 +155,19 @@
   }
 
   function routeLock(view, p) {
-    /* الامتحانات وحفظ النتيجة محتاجة كود طالب — التصفح (دروس/تلخيص/فيديوهات) مفتوح للكل */
-    if ((view === 'quiz' || view === 'essayexam') && !studentToken() && !fwOn()) {
-      return '<div class="page-head"><p class="eyebrow">محتاج كود</p><h1>الامتحان بيتفتح بكود</h1>' +
-        '<p class="meta">الامتحانات وحفظ النتيجة بيحتاجوا كود الطالب. للتصفح المجاني أربع دروس: وحدة ١ دروس ١–٢، ووحدة ٢ دروس ١–٢.</p></div>' +
-        '<button class="btn btn-purple" style="width:100%" data-act="request-code">اطلب كود</button>' +
-        '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="open-gate">عندك كود؟ ادخل</button>' + footer();
-    }
-    /* المجاني = الدروس اللي في FREE_LESSONS بس؛ أي حاجة تانية للمشتركين */
+    /* المجاني = وحدة كاملة (FREE_UNITS). أي حاجة برّاها بتفتح شاشة الاشتراك. */
     if (!studentToken()) {
       if (view === 'lesson' && (p[1] === 'g1' || p[1] === 'g2') && !isFreeLesson(p[1], p[2])) return paywall('الدرس ده');
-      if (view === 'summary') return paywall('التلخيص ده');
+      if (view === 'quiz' || view === 'essayexam') {
+        var g = p[1];
+        if (g === 'g1' || g === 'g2') {
+          var isLessonQuiz = (view === 'quiz' && p[2] === 'lesson') || (view === 'essayexam' && p[2] !== 'exam');
+          var li = (view === 'quiz') ? p[3] : p[2];
+          if (isLessonQuiz && isFreeLesson(g, li)) return '';
+          return examLock(isLessonQuiz ? 'امتحان الدرس ده' : 'الامتحان الشامل ده');
+        }
+      }
+      if (view === 'summary' && !isFreeSummary(p[1], p[2])) return paywall('التلخيص ده');
       if (view === 'bank') return paywall('بنك الأسئلة');
     }
     if (!freeOn()) return '';
@@ -362,7 +384,7 @@
         '</div>' +
         (studentToken() ? '' : (fwOn()
           ? '<div class="notice" style="margin-top:10px">الأسبوع المجاني شغال — كل الدروس والامتحانات مفتوحة من غير كود' + (fwUntilText() ? ' لحد ' + esc(fwUntilText()) : '') + '.</div>'
-          : '<div class="notice" style="margin-top:10px">أربع دروس مجانية: وحدة ١ دروس ١–٢، ووحدة ٢ دروس ١–٢. الباقي والامتحانات والتلخيصات بالاشتراك — <b data-act="request-code" style="cursor:pointer;text-decoration:underline">اطلب كودك</b> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>')) +
+          : '<div class="notice" style="margin-top:10px"><b>وحدة كاملة مجانية — الدروس والفيديوهات والتلخيص والامتحانات.</b> الباقي بالاشتراك — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>')) +
       '</section>' +
       lastHtml +
       '<div class="section-head"><h2>نتايجي</h2></div>' +
@@ -1139,6 +1161,31 @@
     return head + body + footer();
   }
 
+  function viewSubscribe() {
+    setActiveTab('');
+    var items = [
+      'كل وحدات المنصة — الدروس بصفحات الشرح كاملة',
+      'امتحانات الدروس والامتحانات الشاملة بتصحيح فوري بعد كل سؤال',
+      'تلخيصات الوحدات وفيديوهات الشرح',
+      'نتايجك محفوظة عند أ/ عمرو وتظهر له في شاشة المتابعة',
+      'الأسئلة المقالية بإجاباتها النموذجية من كتاب الوزارة'
+    ].map(function (t) {
+      return '<div class="row"><div class="row-num" style="background:var(--gold-pale);color:var(--gold)">✓</div>' +
+        '<div class="row-main"><div class="row-sub" style="font-size:13px">' + esc(t) + '</div></div></div>';
+    }).join('');
+    return '<div class="page-head"><p class="eyebrow">الاشتراك</p><h1>اشترك الآن</h1>' +
+      '<p class="meta">وحدة كاملة مجانية تجربها الأول. الاشتراك بيفتح كل حاجة.</p></div>' +
+      '<div class="card">' + items + '</div>' +
+      '<div class="card">' +
+        '<div class="kv"><span>السعر</span><b>يحدده أ/ عمرو</b></div>' +
+        '<div class="kv"><span>طريقة الدفع</span><b>تحت التحديد</b></div>' +
+        '<div class="kv"><span>مدة الاشتراك</span><b>تحت التحديد</b></div>' +
+      '</div>' +
+      '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك — كلمني على واتساب</a>' +
+      '<div class="notice">لو معاك كود طالب جاهز، <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك من هنا</b>.</div>' +
+      footer();
+  }
+
   function viewAbout() {
     setActiveTab('about');
     var st = stats(state.grade);
@@ -1592,6 +1639,8 @@
       html = viewBank();
     } else if (view === 'admin') {
       html = viewAdmin(p);
+    } else if (view === 'subscribe') {
+      html = viewSubscribe();
     } else if (view === 'about') {
       html = viewAbout();
     } else if (view === 'soon') {
