@@ -31,6 +31,10 @@ window.LESSON_PAGES = {
   '9': { title: 'الوحدة الثالثة — الدرس الأول: حركات التحرر الوطني ضد الاحتلال الفرنسي والإيطالي في العالم العربي', pages: [
       { src: 'lessons/g2/l8/p1.webp', full: 'lessons/g2/l8/p1.webp' }, { src: 'lessons/g2/l8/p2.webp', full: 'lessons/g2/l8/p2.webp' }, { src: 'lessons/g2/l8/p3.webp', full: 'lessons/g2/l8/p3.webp' }, { src: 'lessons/g2/l8/p4.webp', full: 'lessons/g2/l8/p4.webp' }, { src: 'lessons/g2/l8/p5.webp', full: 'lessons/g2/l8/p5.webp' }, { src: 'lessons/g2/l8/p6.webp', full: 'lessons/g2/l8/p6.webp' }, { src: 'lessons/g2/l8/p7.webp', full: 'lessons/g2/l8/p7.webp' }, { src: 'lessons/g2/l8/p8.webp', full: 'lessons/g2/l8/p8.webp' }, { src: 'lessons/g2/l8/p9.webp', full: 'lessons/g2/l8/p9.webp' }, { src: 'lessons/g2/l8/p10.webp', full: 'lessons/g2/l8/p10.webp' }
     ] }
+,
+  '10': { title: 'الوحدة الثالثة — الدرس الثاني: حركات التحرر الوطني ضد الاحتلال البريطاني والإسباني في العالم العربي', pages: [
+      { src: 'lessons/g2/l9/p1.webp', full: 'lessons/g2/l9/p1.webp' }, { src: 'lessons/g2/l9/p2.webp', full: 'lessons/g2/l9/p2.webp' }, { src: 'lessons/g2/l9/p3.webp', full: 'lessons/g2/l9/p3.webp' }, { src: 'lessons/g2/l9/p4.webp', full: 'lessons/g2/l9/p4.webp' }, { src: 'lessons/g2/l9/p5.webp', full: 'lessons/g2/l9/p5.webp' }, { src: 'lessons/g2/l9/p6.webp', full: 'lessons/g2/l9/p6.webp' }, { src: 'lessons/g2/l9/p7.webp', full: 'lessons/g2/l9/p7.webp' }
+    ] }
   },
   g1: {}
 };
