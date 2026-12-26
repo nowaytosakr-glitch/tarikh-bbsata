@@ -16,6 +16,6 @@ window.APP_CONFIG = {
   },
   /* شاشة المدرس — متقفلة لحد ما قاعدة البيانات (D1) تتحدد ونتفق على شكلها */
   admin: {
-    enabled: false
+    enabled: true
   }
 };

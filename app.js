@@ -926,8 +926,16 @@
     ]
   };
 
+  /* شاشة المدرس — بتكلم سيرفر Cloudflare مباشرة بمفتاح الإدارة */
+  function admFetch(path, body) {
+    var k = adminKeyGet();
+    var opt = body
+      ? { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Admin-Key': k }, body: JSON.stringify(body) }
+      : { headers: { 'X-Admin-Key': k } };
+    return fetch(API + path, opt).then(function (r) { return r.json(); });
+  }
+
   function adminLoad() {
-    var DB = window.TA3LOM_DB;
     if (adminState.demo) {
       adminState.rows = ADMIN_DEMO.students;
       adminState.attempts = ADMIN_DEMO.attempts;
@@ -936,28 +944,52 @@
       render();
       return;
     }
-    if (!DB || !DB.enabled()) {
-      adminState.loading = false;
-      adminState.error = 'db_disabled';
-      render();
-      return;
-    }
+    if (!adminKeyGet()) { adminState.loading = false; adminState.error = ''; render(); return; }
     adminState.loading = true;
     adminState.error = '';
     render();
-    var k = adminKeyGet();
-    Promise.all([DB.adminStudents(k), DB.adminAttempts(k, 2000)]).then(function (res) {
-      var s = res[0], a = res[1];
+    Promise.all([admFetch('/admin/list'), admFetch('/admin/results')]).then(function (res) {
+      var L = res[0], R = res[1];
       adminState.loading = false;
-      if (!s || !s.ok || !s.data || !s.data.ok || !a || !a.ok || !a.data || !a.data.ok) {
-        var err = (s && s.data && s.data.error) || (s && s.error) || 'unknown';
-        adminState.error = (err === 'forbidden') ? 'forbidden' : 'load_failed';
-        if (err === 'forbidden') adminKeySet('');
+      if (!L || !L.ok) {
+        adminState.error = (L && L.error === 'forbidden') ? 'forbidden' : 'load_failed';
+        if (L && L.error === 'forbidden') adminKeySet('');
         render();
         return;
       }
-      adminState.rows = s.data.students || [];
-      adminState.attempts = a.data.attempts || [];
+      var results = (R && R.results) || [];
+      var bySid = {};
+      results.forEach(function (r) { (bySid[r.sid] = bySid[r.sid] || []).push(r); });
+      adminState.rows = (L.students || []).map(function (s) {
+        var rs = bySid[s.id] || [];
+        var best = null, last = 0;
+        rs.forEach(function (r) {
+          var sc = (r.mcq && r.mcq.score) || 0;
+          if (best === null || sc > best) best = sc;
+          if ((r.ts || 0) > last) last = r.ts;
+        });
+        return {
+          id: s.id, full_name: s.name, code: s.code, active: !!s.active,
+          grade: '', attempts: rs.length, best_score: best,
+          last_at: last ? new Date(last).toISOString() : null,
+          active_codes: s.active ? 1 : 0, logins: s.logins || 0
+        };
+      });
+      adminState.attempts = results.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).map(function (r) {
+        var m = r.mcq || {}, e = r.essay || null, f = r.final || m;
+        return {
+          id: r.id, full_name: r.name, title: r.title || '',
+          kind: (r.type === 'exam' ? 'exam' : 'lesson'), grade: r.grade,
+          mcq_score: m.score, mcq_total: m.total,
+          essay_max: e ? e.max : 0, essay_score: e ? e.score : 0,
+          final_score: f.score, final_total: f.total,
+          created_at: r.ts ? new Date(r.ts).toISOString() : ''
+        };
+      });
+      render();
+    }).catch(function () {
+      adminState.loading = false;
+      adminState.error = 'load_failed';
       render();
     });
   }
@@ -992,12 +1024,16 @@
     var best = (s.best_score == null) ? '—' : s.best_score;
     return '<div class="adm-row">' +
       '<div class="adm-main"><b>' + esc(s.full_name || '—') + '</b>' +
-        '<span class="adm-sub">' + esc(s.phone || 'بدون رقم') + ' · ' + (s.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + '</span></div>' +
+        '<span class="adm-sub">' + (s.code ? 'الكود: ' + esc(s.code) : 'بدون كود') + (s.logins ? ' · دخل ' + esc(s.logins) + ' مرة' : '') + '</span></div>' +
       '<div class="adm-stats">' +
         '<span>أفضل درجة: <b>' + esc(best) + '</b></span>' +
         '<span>محاولات: <b>' + esc(s.attempts || 0) + '</b></span>' +
         '<span>آخر محاولة: <b>' + (s.last_at ? esc(fmtWhen(s.last_at)) : '—') + '</b></span>' +
-        (Number(s.active_codes) ? '<span class="adm-ok">كود فعّال</span>' : '<span class="adm-off">بدون كود</span>') +
+        (s.active ? '<span class="adm-ok">الكود شغال</span>' : '<span class="adm-off">الكود مقفول</span>') +
+      '</div>' +
+      '<div class="adm-actions">' +
+        '<button class="btn btn-line btn-sm" data-act="adm-toggle" data-id="' + esc(s.id) + '" data-on="' + (s.active ? '1' : '0') + '">' + (s.active ? 'أوقف الكود' : 'شغّل الكود') + '</button>' +
+        '<button class="btn btn-line btn-sm" data-act="adm-del" data-id="' + esc(s.id) + '">حذف</button>' +
       '</div></div>';
   }
 
@@ -1029,9 +1065,6 @@
     var body;
     if (adminState.loading) {
       body = '<div class="notice">بيحمّل النتايج…</div>';
-    } else if (adminState.error === 'db_disabled') {
-      body = '<div class="card"><b>قاعدة البيانات مش مربوطة</b><div class="adm-sub">الشاشة جاهزة، بس محتاجة مشروع Supabase يتفتح ويتشغّل عليه db/schema.sql، وبعدها يتحط الرابط والمفتاح في db-config.js.</div></div>' +
-        '<a class="btn btn-line" style="width:100%" href="#/admin/demo">شوف الشكل ببيانات تجريبية</a>';
     } else if (adminState.error) {
       body = '<div class="card"><b>مش قادر أجيب النتايج دلوقتي</b><div class="adm-sub">جرّب تحديث الصفحة، أو ادخل المفتاح تاني.</div></div>' +
         '<button class="btn btn-line" style="width:100%" data-act="adm-refresh">حاول تاني</button>';
@@ -1049,6 +1082,7 @@
           '<input id="admQ" class="adm-input" type="search" placeholder="دوّر باسم الطالب أو رقمه" value="' + esc(adminState.q) + '">' +
           '<div class="adm-actions">' +
             '<button class="btn btn-line" data-act="adm-refresh">تحديث</button>' +
+            '<button class="btn btn-line" data-act="adm-issue">كود جديد</button>' +
             '<button class="btn btn-purple" data-act="adm-export">تصدير Excel</button>' +
           '</div>' +
         '</div>' +
@@ -1089,6 +1123,7 @@
       '</div>' +
       '<a class="btn btn-purple" style="width:100%" href="' + WA + '" target="_blank" rel="noopener">كلمني على واتساب</a>' +
       (gateOn() ? '<button class="btn btn-line" style="width:100%" data-act="gate-lock">اقفل التطبيق (لو الموبايل مش بتاعك)</button>' : '') +
+      (adminOn() ? '<a class="btn btn-line" style="width:100%;margin-top:8px" href="#/admin">شاشة المدرس</a>' : '') +
       '<div class="notice">التطبيق ده خاص بأ/ عمرو أحمد صقر وطلابه. المحتوى اللي فيه من ملفاته المعتمدة، والأقسام الفاضية مكتوب فيها هيتحط إيه.</div>' +
       footer();
   }
@@ -1603,6 +1638,26 @@
     }
     if (act === 'adm-refresh') { adminState.rows = null; adminState.attempts = null; adminLoad(); return; }
     if (act === 'adm-export') { adminCsv(); return; }
+    if (act === 'adm-issue') {
+      var nm = window.prompt('اسم الطالب الجديد');
+      if (!nm) return;
+      admFetch('/admin/add', { name: nm }).then(function (d) {
+        if (d && d.ok && d.student) { window.alert('اتعمل كود للطالب: ' + d.student.code); adminState.rows = null; adminLoad(); }
+        else { window.alert('مقدرتش أعمل الكود — جرّب تاني.'); }
+      });
+      return;
+    }
+    if (act === 'adm-toggle') {
+      var tid = btn.dataset.id, wasOn = btn.dataset.on === '1';
+      admFetch(wasOn ? '/admin/revoke' : '/admin/restore', { id: tid }).then(function () { adminState.rows = null; adminLoad(); });
+      return;
+    }
+    if (act === 'adm-del') {
+      var did = btn.dataset.id;
+      if (!window.confirm('حذف الطالب ده وكل نتايجه؟')) return;
+      admFetch('/admin/delete', { id: did }).then(function () { adminState.rows = null; adminLoad(); });
+      return;
+    }
     if (act === 'adm-logout') { adminKeySet(''); adminState.rows = null; adminState.attempts = null; adminState.error = ''; render(); return; }
     if (!quiz) return;
     if (act === 'quiz-answer') {
