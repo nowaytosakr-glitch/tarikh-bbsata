@@ -138,9 +138,9 @@
     /* الامتحانات وحفظ النتيجة محتاجة كود طالب — التصفح (دروس/تلخيص/فيديوهات) مفتوح للكل */
     if ((view === 'quiz' || view === 'essayexam') && !studentToken() && !fwOn()) {
       return '<div class="page-head"><p class="eyebrow">محتاج كود</p><h1>الامتحان بيتفتح بكود</h1>' +
-        '<p class="meta">الدروس والتلخيصات والفيديوهات مفتوحة للكل. الامتحانات وحفظ النتيجة بيحتاجوا كود الطالب.</p></div>' +
-        '<button class="btn btn-purple" style="width:100%" data-act="open-gate">عندك كود؟ ادخل</button>' +
-        '<div class="notice">مش معاك كود؟ من نفس الشاشة تقدر تطلب كود من أ/ عمرو.</div>' + footer();
+        '<p class="meta">الامتحانات وحفظ النتيجة بيحتاجوا كود الطالب. للتصفح المجاني أربع دروس: وحدة ١ دروس ١–٢، ووحدة ٢ دروس ١–٢.</p></div>' +
+        '<button class="btn btn-purple" style="width:100%" data-act="request-code">اطلب كود</button>' +
+        '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="open-gate">عندك كود؟ ادخل</button>' + footer();
     }
     /* المجاني = الدروس اللي في FREE_LESSONS بس؛ أي حاجة تانية للمشتركين */
     if (!studentToken()) {
@@ -219,9 +219,24 @@
   }
   function cleanLessonTitle(t) { return String(t || '').replace(/^درس\s+/, '').trim(); }
 
+  /* الدروس اللي ليها صفحات شرح فعلية — أي درس مفيهوش شرح مش بيتعرض للطالب */
+  function readyLessons(grade) {
+    var all = (window.LESSON_PAGES || {})[grade] || {};
+    var out = [];
+    for (var k in all) {
+      if (all[k] && all[k].pages && all[k].pages.length) out.push(parseInt(k, 10));
+    }
+    return out.sort(function (a, b) { return a - b; });
+  }
+  function visibleLessons(grade) {
+    var list = grade === 'g1' ? g1Lessons() : g2Lessons();
+    var ready = readyLessons(grade);
+    if (!ready.length) return [];
+    return list.filter(function (l, i) { return ready.indexOf(i) >= 0; });
+  }
   function stats(gradeKey) {
     if (gradeKey === 'g1') {
-      var ls = g1Lessons(), es = g1Exams();
+      var ls = visibleLessons('g1'), es = g1Exams();
       return { mcq: countMcq(ls) + countMcq(es), lessons: ls.length, exams: es.length };
     }
     var g2l = g2Lessons(), g2e = g2Exams();
@@ -275,10 +290,17 @@
   }
 
   function lessonList(grade) {
-    var n = grade === 'g1' ? g1Lessons().length : g2Lessons().length;
+    var list = grade === 'g1' ? g1Lessons() : g2Lessons();
+    var ready = readyLessons(grade);
     var out = '';
-    for (var i = 0; i < n; i++) out += lessonCardHtml(grade, i);
+    for (var i = 0; i < list.length; i++) {
+      if (ready.indexOf(i) < 0) continue;
+      out += lessonCardHtml(grade, i);
+    }
     return out;
+  }
+  function soonCard(what) {
+    return '<div class="card soon-card"><b>قريبًا</b><div class="row-sub">' + esc(what) + '</div></div>';
   }
 
   function examsBlock() {
@@ -340,15 +362,16 @@
         '</div>' +
         (studentToken() ? '' : (fwOn()
           ? '<div class="notice" style="margin-top:10px">الأسبوع المجاني شغال — كل الدروس والامتحانات مفتوحة من غير كود' + (fwUntilText() ? ' لحد ' + esc(fwUntilText()) : '') + '.</div>'
-          : '<div class="notice" style="margin-top:10px">الدروس والتلخيصات والفيديوهات مفتوحة للكل من غير كود. الكود بيتطلب في الامتحانات وحفظ النتيجة بس — <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">اطلب كودك من هنا</b>.</div>')) +
+          : '<div class="notice" style="margin-top:10px">أربع دروس مجانية: وحدة ١ دروس ١–٢، ووحدة ٢ دروس ١–٢. الباقي والامتحانات والتلخيصات بالاشتراك — <b data-act="request-code" style="cursor:pointer;text-decoration:underline">اطلب كودك</b> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>')) +
       '</section>' +
       lastHtml +
       '<div class="section-head"><h2>نتايجي</h2></div>' +
       '<a class="row" href="#/myresults"><div class="row-main"><div class="row-title">محاولاتي ودرجاتي</div>' +
       '<div class="row-sub">كل امتحان حليته محفوظ عند أ/ عمرو</div></div><span class="badge">افتح</span></a>' +
       '<div class="section-head"><h2>الدروس</h2><span class="link">' + ar(st.lessons) + ' دروس</span></div>' +
-      '<p class="legend">كل درس فيه أربع حاجات: مذكرة، أسئلة، امتحان إلكتروني، فيديو. ✓ جاهز · ⏳ مستني منك.</p>' +
-      lessonList(state.grade) +
+      (st.lessons
+        ? '<p class="legend">كل درس فيه أربع حاجات: مذكرة، أسئلة، امتحان إلكتروني، فيديو. ✓ جاهز · ⏳ مستني منك.</p>' + lessonList(state.grade)
+        : soonCard('دروس ' + (state.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + ' هتظهر هنا أول ما صفحات الشرح تجهز.')) +
       examsBlock() +
       '<div class="section-head"><h2>لسه محتاجة منك</h2></div>' +
       '<div class="card card-tight">' + pending + '</div>' +
@@ -479,7 +502,9 @@
         return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div>' + rows;
       }).join('');
     } else {
-      body = freeOn() ? lockCard() : lessonList('g1');
+      if (freeOn()) body = lockCard();
+      else if (!visibleLessons('g1').length) body = soonCard('دروس أولى ثانوي هتظهر هنا أول ما صفحات الشرح تجهز.');
+      else body = lessonList('g1');
     }
     return head + body +
       '<div class="notice">الأسئلة من ملفاتك المعتمدة. المذكرة المصممة والشرح والخرائط والفيديوهات هتتحوّل لصفحات جوه الدرس لما تبعت ملفاتها.</div>' +
@@ -786,7 +811,9 @@
     }
 
     if (freeOn()) return head + lockCard() + footer();
+    var g1Ready = readyLessons('g1');
     var lessonRows = g1Lessons().map(function (l, i) {
+      if (g1Ready.indexOf(i) < 0) return '';
       return '<a class="row" href="#/quiz/g1/lesson/' + i + '">' +
         '<div class="row-num">' + (i + 1) + '</div>' +
         '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(l.title)) + '</div>' +
@@ -808,8 +835,10 @@
 
     return head +
       '<div class="notice">الأسئلة والإجابات من مذكرتك «الدروس والامتحانات الشاملة — الصف الأول الثانوي». الدرجة بتظهر بعد آخر سؤال، ومعاها مراجعة للأسئلة اللي غلطت فيها.</div>' +
-      '<div class="section-head"><h2>امتحانات الدروس</h2><span class="link">' + g1Lessons().length + '</span></div>' +
-      '<div class="card card-tight">' + lessonRows + '</div>' +
+      (lessonRows.trim()
+        ? '<div class="section-head"><h2>امتحانات الدروس</h2><span class="link">' + visibleLessons('g1').length + '</span></div>' +
+          '<div class="card card-tight">' + lessonRows + '</div>'
+        : '') +
       '<div class="section-head"><h2>الامتحانات الشاملة</h2><span class="link">' + g1Exams().length + '</span></div>' +
       '<div class="card card-tight">' + examRows + '</div>' + footer();
   }
@@ -822,7 +851,9 @@
 
     if (state.grade === 'g1') {
       if (freeOn()) return head + lockCard() + footer();
+      var g1ReadyB = readyLessons('g1');
       var rows = g1Lessons().map(function (l, i) {
+        if (g1ReadyB.indexOf(i) < 0) return '';
         return '<a class="row" href="#/lesson/g1/' + i + '">' +
           '<div class="row-num">' + (i + 1) + '</div>' +
           '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(l.title)) + '</div>' +
@@ -1614,6 +1645,7 @@
       return;
     }
     if (act === 'gate-submit') { submitGate(); return; }
+    if (act === 'request-code') { if (window.TA3LOM_AUTH && window.TA3LOM_AUTH.open) window.TA3LOM_AUTH.open('', 'request'); return; }
     if (act === 'ask-code') { try { localStorage.removeItem('ta3lom:free:v1'); localStorage.removeItem('ta3lom:student:v1'); } catch (e) {} location.reload(); return; }
     if (act === 'gate-lock') { try { localStorage.removeItem('ta3lom:unlocked'); } catch (e) {} render(); return; }
     if (act === 'sum-prev' || act === 'sum-next') { sumGo(act === 'sum-next' ? 1 : -1); return; }

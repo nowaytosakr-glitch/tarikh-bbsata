@@ -230,7 +230,15 @@
   }
   /* نقطة دخول للبرنامج: التصفح مفتوح بلا كود، والبوابة بتتفتح عند الطلب (الامتحانات/النتايج) */
   window.TA3LOM_AUTH = {
-    open: function (msg) { gate(msg); },
+    open: function (msg, mode) {
+      gate(msg);
+      if (mode === 'request') {
+        setTimeout(function () {
+          var l = document.querySelector('#reqLink');
+          if (l) l.click();
+        }, 80);
+      }
+    },
     hasToken: function () { var s = read(); return !!(s && s.token); }
   };
   var s = read();
