@@ -262,7 +262,7 @@
       var ls = visibleLessons('g1'), es = g1Exams();
       return { mcq: countMcq(ls) + countMcq(es), lessons: ls.length, exams: es.length };
     }
-    var g2l = g2Lessons(), g2e = g2Exams();
+    var g2l = visibleLessons('g2'), g2e = g2Exams();
     return { mcq: countMcq(g2l) + countMcq(g2e), lessons: g2l.length, exams: g2e.length };
   }
 
@@ -317,8 +317,8 @@
     var ready = readyLessons(grade);
     var out = '';
     for (var i = 0; i < list.length; i++) {
-      /* إخفاء الدروس اللي بدون شرح مقصور على أولى ثانوي (بقرار عمرو) */
-      if (grade === 'g1' && ready.indexOf(i) < 0) continue;
+      /* أي درس بدون صفحات شرح مش بيتعرض للطالب (أولى ثانوي والوحدة التالتة) */
+      if (ready.indexOf(i) < 0) continue;
       out += lessonCardHtml(grade, i);
     }
     return out;
@@ -520,9 +520,13 @@
         if (lockedUnit(ui)) {
           return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + lockCard();
         }
+        var ready2 = readyLessons('g2');
         var rows = (u.lessons || []).map(function (l) {
-          return lessonCardHtml('g2', g2Lessons().indexOf(l));
+          var gi = g2Lessons().indexOf(l);
+          if (ready2.indexOf(gi) < 0) return '';
+          return lessonCardHtml('g2', gi);
         }).join('');
+        if (!rows) return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + soonCard('دروس الوحدة دي هتظهر هنا أول ما صفحات الشرح تجهز.');
         return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div>' + rows;
       }).join('');
     } else {
@@ -798,7 +802,9 @@
 
     if (state.grade !== 'g1') {
       var g2l = g2Lessons();
+      var ready2e = readyLessons('g2');
       var rows2 = g2l.map(function (l, i) {
+        if (ready2e.indexOf(i) < 0) return '';
         var ready = (l.mcq || []).some(function (q) { return q.correct != null; });
         return '<a class="row" href="' + (ready ? '#/quiz/g2/lesson/' + i : '#/lesson/g2/' + i) + '">' +
           '<div class="row-num">' + (i + 1) + '</div>' +
