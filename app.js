@@ -237,6 +237,12 @@
     });
     return out;
   }
+  /* بنوك أسئلة الوحدات مش دروس — بتتعرض في قسم منفصل ومش بتتحسب مع الدروس */
+  function isBankLesson(l) { return /^\s*بنك\s+أسئلة/.test(String((l && (l.title || l.label)) || '')); }
+  function unitBanks(ui) {
+    var u = g2Units()[ui] || {};
+    return (u.lessons || []).filter(isBankLesson);
+  }
   function countMcq(list) {
     return list.reduce(function (s, x) { return s + (x.mcq ? x.mcq.length : 0); }, 0);
   }
@@ -262,7 +268,7 @@
       var ls = visibleLessons('g1'), es = g1Exams();
       return { mcq: countMcq(ls) + countMcq(es), lessons: ls.length, exams: es.length };
     }
-    var g2l = visibleLessons('g2'), g2e = g2Exams();
+    var g2l = visibleLessons('g2').filter(function (l) { return !isBankLesson(l); }), g2e = g2Exams();
     return { mcq: countMcq(g2l) + countMcq(g2e), lessons: g2l.length, exams: g2e.length };
   }
 
@@ -319,6 +325,7 @@
     for (var i = 0; i < list.length; i++) {
       /* أي درس بدون صفحات شرح مش بيتعرض للطالب (أولى ثانوي والوحدة التالتة) */
       if (ready.indexOf(i) < 0) continue;
+      if (isBankLesson(list[i])) continue;
       out += lessonCardHtml(grade, i);
     }
     return out;
@@ -523,7 +530,7 @@
         var ready2 = readyLessons('g2');
         var rows = (u.lessons || []).map(function (l) {
           var gi = g2Lessons().indexOf(l);
-          if (ready2.indexOf(gi) < 0) return '';
+          if (isBankLesson(l) || ready2.indexOf(gi) < 0) return '';
           return lessonCardHtml('g2', gi);
         }).join('');
         if (!rows) return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + soonCard('دروس الوحدة دي هتظهر هنا أول ما صفحات الشرح تجهز.');
@@ -533,6 +540,24 @@
       if (freeOn()) body = lockCard();
       else if (!visibleLessons('g1').length) body = soonCard('دروس أولى ثانوي هتظهر هنا أول ما صفحات الشرح تجهز.');
       else body = lessonList('g1');
+    }
+    if (state.grade === 'g2') {
+      var banks = [];
+      g2Units().forEach(function (u, ui) {
+        (u.lessons || []).forEach(function (l) {
+          if (isBankLesson(l)) banks.push({ l: l, gi: g2Lessons().indexOf(l), unit: ui + 1 });
+        });
+      });
+      if (banks.length) {
+        body += '<div class="section-head"><h2>بنوك أسئلة الوحدات</h2><span class="link">' + banks.length + '</span></div>' +
+          banks.map(function (b) {
+            var mcq = (b.l.mcq || []).length, es = (b.l.essay || []).length;
+            return '<a class="row" href="#/quiz/g2/lesson/' + b.gi + '">' +
+              '<div class="row-num" style="background:var(--gold);color:#2a1140">' + b.unit + '</div>' +
+              '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(b.l.title)) + ' — الوحدة ' + (b.unit === 1 ? 'الأولى' : b.unit === 2 ? 'الثانية' : 'الثالثة') + '</div>' +
+              '<div class="row-sub">' + mcq + ' اختيار · ' + es + ' مقالي</div></div>' + goIcon() + '</a>';
+          }).join('');
+      }
     }
     return head + body +
       '<div class="notice">الأسئلة من ملفاتك المعتمدة. المذكرة المصممة والشرح والخرائط والفيديوهات هتتحوّل لصفحات جوه الدرس لما تبعت ملفاتها.</div>' +
