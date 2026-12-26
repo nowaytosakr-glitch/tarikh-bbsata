@@ -995,17 +995,19 @@
   }
 
   function adminCsv() {
-    var rows = adminState.attempts || [];
-    var head = ['الطالب', 'الصف', 'النوع', 'العنوان', 'اختيار', 'من', 'مقالي', 'من', 'الدرجة النهائية', 'من', 'المدة (ثانية)', 'التاريخ'];
+    var rows = adminState.rows || [];
+    var head = ['الاسم', 'الكود', 'الحالة', 'عدد المحاولات', 'أفضل درجة', 'آخر محاولة'];
     function q(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    function when(iso) {
+      if (!iso) return '';
+      var d = new Date(iso);
+      return d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    }
     var lines = [head.map(q).join(',')];
-    rows.forEach(function (r) {
-      var d = r.created_at ? new Date(r.created_at) : null;
+    rows.forEach(function (s) {
       lines.push([
-        r.full_name, r.grade, r.kind === 'exam' ? 'امتحان' : 'درس', r.title,
-        r.mcq_score, r.mcq_total, r.essay_score, r.essay_max,
-        r.final_score, r.final_total, r.duration_sec,
-        d ? (d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) : ''
+        s.full_name || '', s.code || '', s.active ? 'شغال' : 'مقفول',
+        s.attempts || 0, (s.best_score == null ? '' : s.best_score), when(s.last_at)
       ].map(q).join(','));
     });
     var csv = '\ufeff' + lines.join('\r\n');
@@ -1013,7 +1015,7 @@
       var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'نتايج-الطلبة-' + new Date().toISOString().slice(0, 10) + '.csv';
+      a.download = 'طلبة-المنصة-' + new Date().toISOString().slice(0, 10) + '.csv';
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
