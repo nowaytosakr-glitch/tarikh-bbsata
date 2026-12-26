@@ -81,7 +81,8 @@
     return (FREE_UNITS[grade] || []).indexOf(unitOfLessonIdx(grade, idx)) >= 0;
   }
   function isFreeSummary(grade, unitIdx) {
-    return grade === 'g2' && (FREE_UNITS.g2 || []).indexOf(parseInt(unitIdx, 10)) >= 0;
+    /* رقم الوحدة في الرابط ١-based: /summary/g2/1 = الوحدة الأولى */
+    return grade === 'g2' && (FREE_UNITS.g2 || []).indexOf(parseInt(unitIdx, 10) - 1) >= 0;
   }
   function paywall(what) {
     var slot = SUB_VIDEO
