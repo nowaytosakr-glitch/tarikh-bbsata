@@ -574,15 +574,124 @@ async function handle(req, env) {
       await kv(env).put('s:' + id, JSON.stringify(rec));
       return json({ ok: true, student: rec }, 200, H);
     }
+    /* حذف الطالب حذف كامل: الحساب + الكود + فهرس الرقم + كل المحاولات والنتايج
+       (وجواها إجابات المقالي) + طلبات الكود المرتبطة + عدادات اليوم + سجل الإدارة.
+       مفيش صف يتساب ورا الطالب. */
     if (action === 'delete') {
       const id = String(body.id || '');
+      if (!id) return json({ ok: false, error: 'id' }, 400, H);
       const raw = await kv(env).get('s:' + id);
-      if (raw) {
-        const rec = JSON.parse(raw);
-        if (rec.code) await kv(env).delete('c:' + (await sha(rec.code)));
-        await kv(env).delete('s:' + id);
+      const rec = raw ? JSON.parse(raw) : null;
+      const del = { student: 0, code: 0, phoneIndex: 0, results: 0, requests: 0, dayCounters: 0, audit: 0 };
+      const goneRequests = {};
+      let cursor;
+
+      /* ١) فهرس الكود */
+      if (rec && rec.code) { await kv(env).delete('c:' + (await sha(rec.code))); del.code++; }
+
+      /* ٢) فهرس رقم الموبايل — أي مفتاح p: بيشاور على الطالب ده */
+      cursor = undefined;
+      do {
+        const r = await kv(env).list({ prefix: 'p:', cursor: cursor });
+        for (const k of r.keys) {
+          const v = await kv(env).get(k.name);
+          if (v === id) { await kv(env).delete(k.name); del.phoneIndex++; }
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+
+      /* ٣) كل المحاولات والنتايج */
+      cursor = undefined;
+      do {
+        const r = await kv(env).list({ prefix: 'r:' + id + ':', cursor: cursor });
+        for (const k of r.keys) { await kv(env).delete(k.name); del.results++; }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+
+      /* ٤) طلبات الكود المرتبطة بالطالب (بالمعرّف أو بنفس الرقم) */
+      cursor = undefined;
+      do {
+        const r = await kv(env).list({ prefix: 'q:', cursor: cursor });
+        for (const k of r.keys) {
+          const qraw = await kv(env).get(k.name);
+          if (!qraw) continue;
+          let q = null;
+          try { q = JSON.parse(qraw); } catch (e) { q = null; }
+          if (!q) continue;
+          const sameStudent = !!(q.studentId && q.studentId === id);
+          const samePhone = !!(rec && rec.phone && q.phone && phoneKey(q.phone) === phoneKey(rec.phone));
+          if (!sameStudent && !samePhone) continue;
+          if (q.tracking) await kv(env).delete('t:' + q.tracking);
+          await kv(env).delete(k.name);
+          goneRequests[q.id] = 1;
+          del.requests++;
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+
+      /* ٥) عدادات اليوم اللي بتشاور على الطلبات دي */
+      cursor = undefined;
+      do {
+        const r = await kv(env).list({ prefix: 'd:', cursor: cursor });
+        for (const k of r.keys) {
+          const v = await kv(env).get(k.name);
+          if (v && goneRequests[v]) { await kv(env).delete(k.name); del.dayCounters++; }
+        }
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+
+      /* ٦) سجل الإدارة الخاص بالطالب (فيه اسمه وكوده) */
+      if (rec) {
+        cursor = undefined;
+        do {
+          const r = await kv(env).list({ prefix: 'a:', cursor: cursor });
+          for (const k of r.keys) {
+            const araw = await kv(env).get(k.name);
+            if (!araw) continue;
+            let a = null;
+            try { a = JSON.parse(araw); } catch (e) { a = null; }
+            if (!a) continue;
+            const hit = (rec.code && a.code && a.code === rec.code) ||
+                        (!rec.code && rec.name && a.student && a.student === rec.name) ||
+                        (a.reqId && goneRequests[a.reqId]);
+            if (hit) { await kv(env).delete(k.name); del.audit++; }
+          }
+          cursor = r.list_complete ? null : r.cursor;
+        } while (cursor);
       }
-      return json({ ok: true }, 200, H);
+
+      /* ٧) سجل الطالب نفسه */
+      if (raw) { await kv(env).delete('s:' + id); del.student++; }
+      return json({ ok: true, deleted: del }, 200, H);
+    }
+    /* فحص وجود أي صف بيخص نص معيّن — بيرجّع أعداد بس، مش بيانات.
+       بيتستخدم للتأكد إن حذف طالب مسح كل حاجة (D1 + KV). */
+    if (action === 'dbcount') {
+      const q = String(body.q || '').trim();
+      if (q.length < 4) return json({ ok: false, error: 'q_short' }, 400, H);
+      const like = '%' + q.replace(/[\\%_]/g, (m) => '\\' + m) + '%';
+      let keyRows = 0, valueRows = 0, kvRows = 0, hasDb = false;
+      if (env.DB) {
+        hasDb = true;
+        const r1 = await env.DB.prepare("SELECT count(*) AS n FROM kv WHERE k LIKE ?1 ESCAPE '\\'").bind(like).first();
+        const r2 = await env.DB.prepare("SELECT count(*) AS n FROM kv WHERE v LIKE ?1 ESCAPE '\\'").bind(like).first();
+        keyRows = r1 ? r1.n : 0;
+        valueRows = r2 ? r2.n : 0;
+      }
+      if (env.STUDENTS) {
+        let cur;
+        let guard = 0;
+        do {
+          const r = await env.STUDENTS.list({ prefix: '', cursor: cur });
+          for (const k of r.keys) {
+            const v = await env.STUDENTS.get(k.name);
+            if ((k.name || '').indexOf(q) >= 0 || (v && String(v).indexOf(q) >= 0)) kvRows++;
+          }
+          cur = r.list_complete ? null : r.cursor;
+          guard++;
+        } while (cur && guard < 10);
+      }
+      return json({ ok: true, q: q, hasDb: hasDb, d1KeyRows: keyRows, d1ValueRows: valueRows, kvRows: kvRows }, 200, H);
     }
     if (action === 'results') {
       const all = await allResults(env);
