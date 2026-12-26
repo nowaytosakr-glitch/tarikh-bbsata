@@ -37,6 +37,9 @@ window.LESSON_PAGES = {
     ] },
   '11': { title: 'الوحدة الثالثة — الدرس الثالث: مرتكزات الدور المصري إقليميًا ودوليًا', pages: [
       { src: 'lessons/g2/l10/p1.webp', full: 'lessons/g2/l10/p1.webp' }, { src: 'lessons/g2/l10/p2.webp', full: 'lessons/g2/l10/p2.webp' }, { src: 'lessons/g2/l10/p3.webp', full: 'lessons/g2/l10/p3.webp' }, { src: 'lessons/g2/l10/p4.webp', full: 'lessons/g2/l10/p4.webp' }, { src: 'lessons/g2/l10/p5.webp', full: 'lessons/g2/l10/p5.webp' }, { src: 'lessons/g2/l10/p6.webp', full: 'lessons/g2/l10/p6.webp' }
+    ] },
+  '12': { title: 'الوحدة الثالثة — الدرس الرابع: دور مصر في دعم حركات التحرر الوطني', pages: [
+      { src: 'lessons/g2/l11/p1.webp', full: 'lessons/g2/l11/p1.webp' }, { src: 'lessons/g2/l11/p2.webp', full: 'lessons/g2/l11/p2.webp' }, { src: 'lessons/g2/l11/p3.webp', full: 'lessons/g2/l11/p3.webp' }, { src: 'lessons/g2/l11/p4.webp', full: 'lessons/g2/l11/p4.webp' }, { src: 'lessons/g2/l11/p5.webp', full: 'lessons/g2/l11/p5.webp' }, { src: 'lessons/g2/l11/p6.webp', full: 'lessons/g2/l11/p6.webp' }, { src: 'lessons/g2/l11/p7.webp', full: 'lessons/g2/l11/p7.webp' }, { src: 'lessons/g2/l11/p8.webp', full: 'lessons/g2/l11/p8.webp' }
     ] }
   },
   g1: {}
