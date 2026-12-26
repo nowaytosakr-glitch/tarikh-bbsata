@@ -1,0 +1,40 @@
+/* ثيم «الليلي» للوحة الإدارة — بيتحمّل بعد الستايل الداخلي في admin.html
+   عشان ترجع للشكل القديم: شيل سطر الـ<link> بتاع الملف ده. */
+
+:root{
+  --p:#0B141D;
+  --g:#35E0A1;
+  --cream:#070C12;
+}
+
+body{background:var(--cream);color:#E9F0F8}
+header{background:linear-gradient(180deg,#0B141D,#080F16);color:#E9F0F8;border-bottom:1px solid rgba(255,255,255,.08)}
+header span{color:#35E0A1}
+.card{background:#101A24;border-color:rgba(255,255,255,.08)}
+label{color:#C9D5E3}
+input,select{background:#0C1520;border-color:rgba(255,255,255,.16);color:#E9F0F8}
+input::placeholder{color:#7A8CA1}
+.primary{background:#35E0A1;color:#06231A}
+.ghost{background:rgba(255,255,255,.08);color:#E9F0F8}
+.danger{background:rgba(255,107,129,.16);color:#FFB3BF}
+th{color:#93A3B7;border-bottom-color:rgba(255,255,255,.08)}
+td{border-bottom-color:rgba(255,255,255,.07);color:#E9F0F8}
+code{background:rgba(255,255,255,.08);color:#E9F0F8}
+.ok{color:#35E0A1}
+.off{color:#FF6B81}
+.hint{color:#93A3B7}
+.newcode{background:rgba(53,224,161,.10);border-color:rgba(53,224,161,.35);color:#E9F0F8}
+.tabs button{background:rgba(255,255,255,.06);color:#C9D5E3}
+.tabs button.on{background:#35E0A1;color:#06231A}
+.pill{background:rgba(255,255,255,.08);color:#C9D5E3}
+.pill.ok{background:rgba(53,224,161,.14);color:#35E0A1}
+.pill.wait{background:rgba(226,190,110,.14);color:#E2BE6E}
+.pill.no{background:rgba(255,107,129,.16);color:#FF9AA8}
+.stat{background:#0C1520;border-color:rgba(255,255,255,.08)}
+.stat b{color:#35E0A1}
+.stat span{color:#93A3B7}
+.reqmsg{color:#93A3B7}
+
+/* عناوين جوّه الصفحة كان لونها inline غامق (#3B1350) — بنخليها فاتحة */
+#perExam div[style]{color:#C9D5E3!important}
+#perExam b{color:#35E0A1}

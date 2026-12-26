@@ -1,0 +1,311 @@
+/* ============================================================
+   ثيم «الليلي» — ملف واحد بيتحمّل بعد style.css
+   ------------------------------------------------------------
+   كل الألوان هنا متغيرات. عشان ترجع للشكل القديم: شيل سطر
+   <link> بتاع theme-night.css من index.html، مفيش أي تغيير في الكود.
+   عشان تعمل ثيم جديد: انسخ الملف ده، غيّر قيم المتغيرات، وحمّله بدل ده.
+   ============================================================ */
+
+:root{
+  /* خلفيات */
+  --nt-bg:#070C12;
+  --nt-bg-2:#0B131C;
+  --nt-surface:#101A24;
+  --nt-surface-2:#0C1520;
+  --nt-surface-3:#16222E;
+
+  /* خطوط وحدود */
+  --nt-line:rgba(255,255,255,.08);
+  --nt-line-strong:rgba(255,255,255,.16);
+
+  /* نصوص */
+  --nt-text:#E9F0F8;
+  --nt-text-2:#C9D5E3;
+  --nt-muted:#93A3B7;
+
+  /* ألوان العلامة */
+  --nt-mint:#35E0A1;
+  --nt-mint-ink:#06231A;
+  --nt-mint-soft:rgba(53,224,161,.12);
+  --nt-violet:#8B7BFF;
+  --nt-violet-soft:rgba(139,123,255,.16);
+  --nt-violet-text:#C9C1FF;
+  --nt-gold:#E2BE6E;
+  --nt-gold-soft:rgba(226,190,110,.12);
+  --nt-red:#FF6B81;
+  --nt-red-soft:rgba(255,107,129,.14);
+
+  --nt-shadow:0 18px 40px -28px rgba(0,0,0,.9);
+  --nt-radius:18px;
+
+  /* ---- ربط متغيرات style.css بالثيم الجديد ---- */
+  --cream:var(--nt-bg);
+  --paper:var(--nt-surface);
+  --purple:#B9A8FF;
+  --purple-deep:var(--nt-bg-2);
+  --purple-mid:var(--nt-violet);
+  --purple-soft:var(--nt-violet-soft);
+  --gold:var(--nt-gold);
+  --gold-light:#F0D79B;
+  --gold-pale:var(--nt-gold-soft);
+  --ink:var(--nt-text);
+  --muted:var(--nt-muted);
+  --maroon:var(--nt-red);
+  --green:var(--nt-mint);
+  --green-bg:var(--nt-mint-soft);
+  --red:var(--nt-red);
+  --red-bg:var(--nt-red-soft);
+  --line:var(--nt-line);
+  --shadow:var(--nt-shadow);
+}
+
+/* ---------- الصفحة ---------- */
+body{
+  background:
+    radial-gradient(120% 55% at 100% 0%, rgba(139,123,255,.16), transparent 62%),
+    radial-gradient(90% 45% at 0% 100%, rgba(53,224,161,.10), transparent 60%),
+    var(--nt-bg);
+  color:var(--nt-text);
+}
+
+/* ---------- الشريط العلوي ---------- */
+.topbar{
+  background:linear-gradient(180deg,#0B141D 0%,#080F16 100%);
+  color:var(--nt-text);
+  border-bottom:1px solid var(--nt-line);
+  box-shadow:0 10px 24px -20px rgba(0,0,0,.9);
+}
+.brand-title{color:var(--nt-text)}
+.brand-sub{color:var(--nt-mint)}
+.grade-toggle{
+  background:rgba(53,224,161,.10);
+  border:1px solid rgba(53,224,161,.45);
+  color:var(--nt-mint);
+}
+
+/* ---------- الهيرو ---------- */
+.hero{
+  background:linear-gradient(160deg,#12202C 0%,#0D1822 55%,#0A121A 100%);
+  color:var(--nt-text);
+  border:1px solid var(--nt-line);
+  box-shadow:var(--nt-shadow);
+}
+.hero::after{background:radial-gradient(circle,rgba(53,224,161,.18),transparent 68%)}
+.hero .kicker{color:var(--nt-mint)}
+.hero h1{color:#fff}
+.hero .hero-sub{color:var(--nt-text-2)}
+.stat{background:rgba(255,255,255,.04);border:1px solid var(--nt-line)}
+.stat b{color:var(--nt-mint)}
+.stat span{color:var(--nt-muted)}
+
+/* ---------- الأزرار ---------- */
+.btn{background:var(--nt-mint);color:var(--nt-mint-ink);font-weight:800;border-color:transparent}
+.btn-ghost{background:rgba(255,255,255,.06);color:var(--nt-text);border-color:var(--nt-line-strong)}
+.btn-purple{background:var(--nt-violet);color:#0B0714}
+.btn-line{background:transparent;color:var(--nt-mint);border-color:rgba(53,224,161,.45)}
+.btn:disabled{opacity:.45}
+
+/* ---------- العناوين ---------- */
+.section-head h2{color:var(--nt-text)}
+.section-head .link{color:var(--nt-mint)}
+
+/* ---------- الكروت ---------- */
+.tile{background:var(--nt-surface);border-color:var(--nt-line)}
+.tile::before{background:linear-gradient(90deg,var(--nt-mint),rgba(53,224,161,0))}
+.tile-icon{background:var(--nt-violet-soft);color:var(--nt-violet-text)}
+.tile h3{color:var(--nt-text)}
+.tile p{color:var(--nt-muted)}
+.badge{border-color:rgba(226,190,110,.5);color:var(--nt-gold);background:var(--nt-gold-soft)}
+.badge.ready{border-color:rgba(53,224,161,.45);color:var(--nt-mint);background:var(--nt-mint-soft)}
+
+.card{background:var(--nt-surface);border-color:var(--nt-line)}
+.notice{background:var(--nt-gold-soft);border-color:rgba(226,190,110,.35);color:#EBD9B4}
+.notice b{color:#F5E7C8}
+
+.row{border-bottom-color:var(--nt-line)}
+.row:active{background:rgba(255,255,255,.04)}
+.row-title{color:var(--nt-text)}
+.row-sub{color:var(--nt-muted)}
+.row-num{background:var(--nt-violet-soft);color:var(--nt-violet-text)}
+.row-go{color:var(--nt-mint)}
+.chip{color:var(--nt-violet-text);background:var(--nt-violet-soft)}
+
+/* ---------- رأس صفحة الدرس ---------- */
+.page-head{background:var(--nt-surface);border-color:var(--nt-line);border-top-color:var(--nt-mint)}
+.page-head .eyebrow{color:var(--nt-mint)}
+.page-head h1{color:var(--nt-text)}
+.page-head .meta{color:var(--nt-muted)}
+.back{color:var(--nt-mint)}
+
+/* ---------- الأسئلة ---------- */
+details.q{background:var(--nt-surface);border-color:var(--nt-line)}
+details.q summary{color:var(--nt-text)}
+details.q summary .qn{background:var(--nt-violet-soft);color:var(--nt-violet)}
+.opts li{color:var(--nt-text-2);background:var(--nt-surface-2);border-color:var(--nt-line)}
+.opts li.ok{background:var(--nt-mint-soft);border-color:rgba(53,224,161,.45);color:var(--nt-mint)}
+.essays li{color:var(--nt-text-2);background:var(--nt-surface);border-color:var(--nt-line)}
+.essays li b{color:var(--nt-text)}
+
+/* ---------- الامتحان ---------- */
+.quiz-top{color:var(--nt-muted)}
+.progress{background:rgba(255,255,255,.08)}
+.progress i{background:linear-gradient(90deg,var(--nt-mint),#7CF0C6)}
+.qcard{background:var(--nt-surface);border-color:var(--nt-line);border-top-color:var(--nt-mint)}
+.qcard .qtext{color:var(--nt-text)}
+.qcard .qsrc{color:var(--nt-muted)}
+.answer{background:var(--nt-surface-2);border-color:var(--nt-line);color:var(--nt-text-2)}
+.answer .letter{background:rgba(255,255,255,.06);border-color:var(--nt-line-strong);color:var(--nt-text)}
+.answer.correct{background:var(--nt-mint-soft);border-color:rgba(53,224,161,.6);color:#B8F7DF}
+.answer.correct .letter{background:var(--nt-mint);border-color:var(--nt-mint);color:var(--nt-mint-ink)}
+.answer.wrong{background:var(--nt-red-soft);border-color:rgba(255,107,129,.6);color:#FFC2CB}
+.answer.wrong .letter{background:var(--nt-red);border-color:var(--nt-red);color:#2A0A10}
+.feedback.good{color:var(--nt-mint)}
+.feedback.bad{color:var(--nt-red)}
+
+.result .score{color:var(--nt-mint)}
+.result .score small{color:var(--nt-muted)}
+.result .pct{color:var(--nt-muted)}
+.result .msg{color:var(--nt-text-2)}
+.review h3{color:var(--nt-text)}
+.review .item{background:var(--nt-surface);border-color:var(--nt-line)}
+.review .item b{color:var(--nt-mint)}
+
+/* ---------- عن المنصة ---------- */
+.about-hero h1{color:var(--nt-text)}
+.about-hero p{color:var(--nt-muted)}
+.kv{border-bottom-color:var(--nt-line)}
+.kv span{color:var(--nt-muted)}
+.kv b{color:var(--nt-text)}
+
+/* ---------- شريط التنقل ---------- */
+.tabbar{
+  background:rgba(8,13,19,.94);
+  border-top:1px solid var(--nt-line);
+  box-shadow:0 -10px 28px -24px rgba(0,0,0,.95);
+}
+.tabbar a{color:#7F90A6}
+.tabbar a.active{color:var(--nt-mint)}
+.tabbar a.active svg{filter:drop-shadow(0 2px 6px rgba(53,224,161,.45))}
+.tabbar a.active::after{background:var(--nt-mint)}
+
+/* ---------- بوابة الكود ---------- */
+.gate-label{color:var(--nt-muted)}
+.gate-input{background:var(--nt-surface-2);color:var(--nt-text);border-color:var(--nt-line-strong)}
+.gate-input:focus{border-color:var(--nt-mint);box-shadow:0 0 0 3px rgba(53,224,161,.18)}
+.gate-msg{color:var(--nt-red)}
+
+/* ---------- متفرقات ---------- */
+.foot{color:var(--nt-muted)}
+.pill-note{color:#FFC2CB;background:var(--nt-red-soft);border-color:rgba(255,107,129,.35)}
+.empty{color:var(--nt-muted)}
+.legend{color:var(--nt-muted)}
+
+/* ---------- قايمة الدروس ---------- */
+.lcard{background:var(--nt-surface);border-color:var(--nt-line)}
+.lcard:active{background:rgba(255,255,255,.04)}
+.pchip{background:rgba(255,255,255,.07);color:var(--nt-text-2)}
+.pchip.ok{background:var(--nt-mint-soft);color:var(--nt-mint)}
+.pchip.wait{background:var(--nt-gold-soft);color:var(--nt-gold)}
+.part{background:var(--nt-surface);border-color:var(--nt-line)}
+.part.ok{border-color:rgba(53,224,161,.35);background:linear-gradient(180deg,rgba(53,224,161,.08),var(--nt-surface))}
+.part.cta{background:linear-gradient(155deg,#1B2A38 0%,#0D1720 100%);border:1px solid rgba(53,224,161,.35);color:var(--nt-text)}
+.part b{color:var(--nt-text)}
+.part small{color:var(--nt-muted)}
+.part.cta small{color:var(--nt-text-2)}
+.part .pchip{margin-top:auto}
+.part.cta .pchip{background:rgba(53,224,161,.16);color:var(--nt-mint)}
+.part-ic{background:var(--nt-violet-soft);color:var(--nt-violet-text)}
+.part.cta .part-ic{background:rgba(53,224,161,.16);color:var(--nt-mint)}
+
+/* ---------- التعليل ---------- */
+.explain{background:linear-gradient(180deg,rgba(226,190,110,.10),var(--nt-surface));border-color:rgba(226,190,110,.35)}
+.ex-head{color:var(--nt-gold)}
+.ex-quote{background:rgba(226,190,110,.10);color:#F1E6CE;border-right-color:var(--nt-gold)}
+.ex-src{color:var(--nt-muted)}
+.ex-line{color:var(--nt-text-2)}
+.ex-line b{color:var(--nt-text)}
+.ex-muted{color:var(--nt-muted)}
+
+/* ---------- المقالي ---------- */
+.essay-q{color:var(--nt-text)}
+.essay-box{background:var(--nt-surface-2);color:var(--nt-text);border-color:var(--nt-line-strong)}
+.essay-box::placeholder{color:#7A8CA1}
+.essay-box:focus{border-color:var(--nt-mint);background:var(--nt-surface-2)}
+.essay-answer{background:linear-gradient(180deg,rgba(139,123,255,.14),rgba(139,123,255,.06));border-color:rgba(139,123,255,.35)}
+.ea-head{color:var(--nt-violet-text)}
+.ea-body{color:var(--nt-text)}
+.ea-src{color:var(--nt-muted);border-top-color:var(--nt-line)}
+.essay-evalbox{background:var(--nt-surface);border-color:var(--nt-line)}
+.eval-score{background:var(--nt-mint-soft);color:var(--nt-mint)}
+.eval-band{color:var(--nt-text)}
+.eval-head{color:var(--nt-text)}
+.eval-head.ok{color:var(--nt-mint)}
+.kp-list{color:var(--nt-text-2)}
+.kp-list.ok li::marker{color:var(--nt-mint)}
+.kp-list.miss li{color:#FFC2CB}
+.kp-list.miss li::marker{color:var(--nt-red)}
+.eval-foot{color:var(--nt-muted);border-top-color:var(--nt-line)}
+.eval-empty{color:#FFC2CB;background:var(--nt-red-soft)}
+.essay-save .meta{color:var(--nt-muted)}
+.essay-save-msg{color:var(--nt-mint)}
+.essay-save-msg a{color:var(--nt-violet-text)}
+
+/* ---------- النتايج ---------- */
+.saved-note{background:var(--nt-violet-soft);color:var(--nt-violet-text)}
+.saved-note.ok{background:var(--nt-mint-soft);color:var(--nt-mint)}
+.saved-note.bad{background:var(--nt-red-soft);color:#FFC2CB}
+.result-row .row-sub{color:var(--nt-muted)}
+.rrow{color:var(--nt-text-2)}
+.rrow b{color:var(--nt-text)}
+
+/* ---------- بنك الأسئلة ---------- */
+.qimg{border-color:var(--nt-line);background:#fff}
+.secs{background:var(--nt-surface);border-color:var(--nt-line)}
+.secs-h{color:var(--nt-text)}
+.sec-row{border-bottom-color:var(--nt-line)}
+.sec-i{background:var(--nt-violet);color:#0B0714}
+.sec-t{color:var(--nt-text-2)}
+.sec-n{color:var(--nt-gold);background:var(--nt-gold-soft)}
+.sec-chip{color:var(--nt-violet-text);background:var(--nt-violet-soft)}
+.sec-head{color:var(--nt-text);border-right-color:var(--nt-mint)}
+
+/* ---------- الملخصات ---------- */
+.sum-card{background:linear-gradient(180deg,rgba(255,255,255,.04),var(--nt-surface));border-color:var(--nt-line)}
+.sum-card-ic{background:var(--nt-violet-soft);color:var(--nt-violet-text)}
+.sum-card-tx b{color:var(--nt-text)}
+.sum-card-tx span{color:var(--nt-muted)}
+.sum-card-n{color:var(--nt-mint)}
+.sum-page-n{color:var(--nt-mint)}
+.sum-page img{border-color:var(--nt-line);background:#fff}
+.sum-page figcaption{color:var(--nt-muted)}
+.sum-pager{background:rgba(12,20,28,.96);border-color:var(--nt-line)}
+.sum-nav{color:var(--nt-mint);background:var(--nt-mint-soft)}
+.sum-ind{color:var(--nt-mint)}
+.sum-corner{background:var(--nt-mint-soft);color:var(--nt-mint);border-color:rgba(53,224,161,.35)}
+.sum-thumb{border-color:var(--nt-line);background:#fff}
+.soon-card{background:rgba(226,190,110,.06);border-color:rgba(226,190,110,.35);color:var(--nt-muted)}
+.vid-card{background:linear-gradient(180deg,rgba(255,255,255,.04),var(--nt-surface));border-color:var(--nt-line)}
+.vid-t{color:var(--nt-text)}
+.vid-n{color:var(--nt-muted)}
+
+/* ---------- لوحة الإدارة ---------- */
+.adm-demo{background:rgba(226,190,110,.14);border-color:rgba(226,190,110,.45);color:#F0DCAE}
+.adm-lock{color:var(--nt-text)}
+.adm-input{background:var(--nt-surface-2);color:var(--nt-text);border-color:var(--nt-line-strong)}
+.adm-count{color:var(--nt-muted)}
+.adm-row{background:var(--nt-surface);border-color:var(--nt-line)}
+.adm-main b{color:var(--nt-text)}
+.adm-sub{color:var(--nt-muted)}
+.adm-stats{color:var(--nt-text-2)}
+.adm-stats b{color:var(--nt-text)}
+.adm-ok{color:var(--nt-mint)}
+.adm-off{color:var(--nt-red)}
+
+/* ---------- دعوة الاشتراك ---------- */
+.invite-wrap{background:rgba(4,8,13,.72)}
+.invite-card{background:linear-gradient(180deg,#121C27,#0B141C);border-color:var(--nt-line-strong);box-shadow:0 20px 50px -24px rgba(0,0,0,.9)}
+.invite-kicker{color:var(--nt-mint)}
+.invite-card h3{color:var(--nt-text)}
+
+/* زر «بعدين» في كارت الدعوة — الستايل القديم كان بيحط لونه inline */
+.invite-card .btn-line{color:var(--nt-mint)!important;border-color:rgba(53,224,161,.45)!important}
