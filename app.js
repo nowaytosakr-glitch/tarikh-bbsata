@@ -317,7 +317,8 @@
     var ready = readyLessons(grade);
     var out = '';
     for (var i = 0; i < list.length; i++) {
-      if (ready.indexOf(i) < 0) continue;
+      /* إخفاء الدروس اللي بدون شرح مقصور على أولى ثانوي (بقرار عمرو) */
+      if (grade === 'g1' && ready.indexOf(i) < 0) continue;
       out += lessonCardHtml(grade, i);
     }
     return out;
