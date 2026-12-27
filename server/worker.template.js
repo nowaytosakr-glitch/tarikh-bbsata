@@ -5,9 +5,7 @@
  */
 const ALLOWED = [
   'https://nowaytosakr-glitch.github.io',
-  'https://tarikh-bbsata.pages.dev',
-  'https://tarikh-bbsata.netlify.app',
-  'https://tarikh-bbsata.surge.sh'
+  'https://tarikh-bbsata.pages.dev'
 ];
 const KEYS = __KEYS__;
 

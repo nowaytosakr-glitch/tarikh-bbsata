@@ -1,6 +1,6 @@
 {
-  "id": "/",
-  "name": "تعلم التاريخ الوطني ببساطة",
+  "id": "./",
+  "name": "تعلم التاريخ الوطني ببساطة — أ/ عمرو أحمد صقر",
   "short_name": "التاريخ ببساطة",
   "description": "ملخصات وشرح وامتحانات إلكترونية للتاريخ الوطني مع أ/ عمرو أحمد صقر",
   "lang": "ar",
@@ -8,9 +8,10 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#3B1350",
-  "theme_color": "#3B1350",
+  "background_color": "#070C12",
+  "theme_color": "#070C12",
   "categories": [
     "education"
   ],
@@ -32,6 +33,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
