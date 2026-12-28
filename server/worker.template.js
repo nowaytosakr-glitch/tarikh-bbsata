@@ -23,6 +23,7 @@ function cors(o) {
 /* ---------- طبقة التخزين: D1 أولًا وKV احتياطي ----------
  * كل قراءة تروح D1، ولو D1 مش موجود أو رجّع خطأ نروح KV.
  * كل كتابة تروح D1، ولو نجحت بنكتب KV كمان (احتياطي) طول ما cfg:d1dual مش '0'.
+ * فشل الكتابة على KV (حد الخطة مثلًا) مش بيفشّل الطلب طول ما D1 نجح — بيتسجل في اللوج بس.
  * مفاتيح الحماية من التكرار (rl:/b:) بتبقى على KV لأن لها صلاحية زمنية.
  */
 let SCHEMA_READY = null;
@@ -63,7 +64,20 @@ function makeStore(env) {
     }
   };
   const kvOnly = (k, opts) => (opts && opts.expirationTtl) || /^(rl|b):/.test(k);
-  let dual = true;
+  /* المرآة على KV شغالة افتراضيًا، وتتقفل لو المفتاح cfg:d1dual = '0'.
+   * بيتقرأ مرة كل ٦٠ ثانية لكل نسخة؛ ولو قراءته نفسها فشلت بيفضل شغال. */
+  let dualCache = { v: true, at: 0 };
+  async function dualOn() {
+    const now = Date.now();
+    if (now - dualCache.at < 60000) return dualCache.v;
+    let v = true;
+    try {
+      const flag = await K.get('cfg:d1dual');
+      if (flag === '0' || flag === 0) v = false;
+    } catch (e) {}
+    dualCache = { v: v, at: now };
+    return v;
+  }
   return {
     async get(k) {
       if (db && !kvOnly(k)) {
@@ -76,7 +90,19 @@ function makeStore(env) {
       if (db && !kvOnly(k, opts)) {
         try { await d1.put(k, v); ok = true; } catch (e) { ok = false; }
       }
-      if (!ok || dual) return K.put(k, v, opts);
+      if (!ok || await dualOn()) {
+        try {
+          await K.put(k, v, opts);
+        } catch (e) {
+          /* D1 نجح: فشل المرآة على KV (حد الكتابة، KV واقف) ميفشّلش الطلب.
+           * بنكتبه في اللوج بصمت والطالب ميشوفش خطأ. */
+          if (ok) {
+            try { console.warn('kv-mirror-failed', k, String((e && e.message) || e)); } catch (e2) {}
+            return undefined;
+          }
+          throw e; /* D1 وKV الاتنين فشلوا — هنا الخطأ حقيقي */
+        }
+      }
       return undefined;
     },
     async delete(k) {
@@ -306,7 +332,7 @@ async function handle(req, env) {
   const H = cors(req.headers.get('Origin') || '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
   if (url.pathname === '/health') {
-    const st = { ok: true, v: 3, db: !!env.DB };
+    const st = { ok: true, v: 4, db: !!env.DB };
     if (env.DB) {
       try { await ensureSchema(env.DB); const r = await env.DB.prepare('SELECT count(*) AS n FROM kv').first(); st.rows = r ? r.n : 0; }
       catch (e) { st.dbError = String(e && e.message || e).slice(0, 120); }
