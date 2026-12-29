@@ -39,7 +39,35 @@
     var k = (PLAN && PLAN.unit) || 'u1';
     return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : 0;
   }
-  function lockedUnit(i) { if (planUnit()) return i !== planUnitIdx(); return freeOn() && !freeHas(FREE.units, 'u' + (i + 1)); }
+  function lockedUnit(i) {
+    if (planUnit()) return i !== planUnitIdx();
+    if (!studentToken() && (FREE_UNITS.g2 || []).indexOf(i) >= 0) return !trialActive();
+    return freeOn() && !freeHas(FREE.units, 'u' + (i + 1));
+  }
+  /* الفتح الحر: 7 أيام من أول دخول للجهاز — البداية بتيجي من السيرفر (موقّعة) */
+  var TRIAL = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:trial:v1') || 'null'); } catch (e) { return null; } })();
+  function trialActive() { return !!(TRIAL && TRIAL.until && TRIAL.until > Date.now()); }
+  function trialLeftMs() { return (TRIAL && TRIAL.until) ? Math.max(0, TRIAL.until - Date.now()) : 0; }
+  function trialLeftText() {
+    var ms = trialLeftMs();
+    if (!ms) return 'خلصت';
+    var d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000);
+    if (d > 0) return d + ' يوم و' + h + ' ساعة';
+    if (h > 0) return h + ' ساعة و' + m + ' دقيقة';
+    return m + ' دقيقة';
+  }
+  /* مفاتيح الميزات: بتتقرأ من السيرفر، فتتفتح من غير إعادة بناء ولا نشر */
+  var FLAGS = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:flags:v1') || 'null'); } catch (e) { return null; } })();
+  function flagOn(k) { return !!(FLAGS && FLAGS[k]); }
+  function flagsSync() {
+    apiFetch('/flags').then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) {
+        FLAGS = d;
+        try { localStorage.setItem('ta3lom:flags:v1', JSON.stringify(d)); } catch (e) {}
+        try { render(); } catch (e) {}
+      }
+    }).catch(function () {});
+  }
   function lockedExam(i) { if (planUnit()) return true; return freeOn() && !freeHas(FREE.exams, i); }
   function unitOfLesson(idx) {
     var off = 0, us = g2Units();
@@ -87,9 +115,11 @@
     return -1;
   }
   function isFreeLesson(grade, idx) {
+    if (!trialActive()) return false; /* بعد الـ7 أيام أول وحدة بتتقفل */
     return (FREE_UNITS[grade] || []).indexOf(unitOfLessonIdx(grade, idx)) >= 0;
   }
   function isFreeSummary(grade, unitIdx) {
+    if (!trialActive()) return false;
     /* رقم الوحدة في الرابط ١-based: /summary/g2/1 = الوحدة الأولى */
     return grade === 'g2' && (FREE_UNITS.g2 || []).indexOf(parseInt(unitIdx, 10) - 1) >= 0;
   }
@@ -97,8 +127,12 @@
     var slot = SUB_VIDEO
       ? '<div class="sub-video"><video src="' + SUB_VIDEO + '" controls playsinline preload="metadata"></video></div>'
       : '<div class="sub-video" id="subVideoSlot"></div>';
+    var expired = (!studentToken() && TRIAL && TRIAL.until && !trialActive())
+      ? '<div class="notice">الـ7 أيام المجانية خلصت. اشترك وافتح المنصة كلها، أو ادخل بكودك لو معاك.</div>'
+      : '';
     return '<div class="page-head"><p class="eyebrow">للمشتركين</p><h1>اشترك الآن</h1>' +
       '<p class="meta">' + what + ' متاح للمشتركين. اشترك وافتح كل الدروس والامتحانات والتلخيصات.</p></div>' +
+      expired +
       slot +
       '<a class="btn btn-purple" style="width:100%" href="#/subscribe">اشترك الآن</a>' +
       '<a class="btn btn-line" style="width:100%;margin-top:8px" href="' + WA_SUB + '" target="_blank" rel="noopener">كلمني على واتساب</a>' +
@@ -371,6 +405,43 @@
       '<div class="card card-tight">' + rows + '</div>';
   }
 
+  /* ---------------- عدّاد الفتح الحر ---------------- */
+  function renderTrialBar() {
+    var el = document.getElementById('trialBar');
+    if (!el) return;
+    if (studentToken() || !TRIAL || !TRIAL.until) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    if (trialActive()) {
+      el.className = 'trial-bar';
+      el.innerHTML = '<span>المنصة معاك 7 أيام</span><b>فاضل ' + trialLeftText() + '</b>';
+    } else {
+      el.className = 'trial-bar exp';
+      el.innerHTML = '<span>الـ7 أيام خلصت</span><b>الوحدة الأولى بقت بالاشتراك — <a href="#/subscribe">اشترك</a></b>';
+    }
+  }
+  function trialStore(d) {
+    TRIAL = { id: d.id, start: d.start, until: d.until, token: d.token || (TRIAL && TRIAL.token) || '' };
+    try { localStorage.setItem('ta3lom:trial:v1', JSON.stringify(TRIAL)); } catch (e) {}
+  }
+  function trialSync() {
+    if (studentToken()) return; /* الطالب المدفوع مش داخل في العدّاد */
+    var was = trialActive();
+    apiPost('/trial/start', (TRIAL && TRIAL.id) ? { id: TRIAL.id } : {}).then(function (d) {
+      if (!d || !d.ok || !d.until) return;
+      trialStore(d);
+      renderTrialBar();
+      if (was !== trialActive()) { try { render(); } catch (e) {} }
+      if (d.token) {
+        apiPost('/trial/status', { token: d.token }).then(function (s) {
+          if (!s || !s.ok) return;
+          trialStore({ id: s.id, start: s.start, until: s.until, token: d.token });
+          renderTrialBar();
+          if (was !== trialActive()) { try { render(); } catch (e) {} }
+        }).catch(function () {});
+      }
+    }).catch(function () {});
+  }
+
   function viewHome() {
     setActiveTab('home');
     var G = GRADES[state.grade];
@@ -389,27 +460,11 @@
         '</div>';
     }
 
-    var pending = [
-      { title: 'الشرح والتفصيل', href: '#/soon/explain' },
-      { title: 'الصور والخرائط الذهنية', href: '#/soon/maps' },
-      { title: 'فيديوهات الشرح', href: '#/soon/videos' }
-    ].map(function (t) {
-      return '<a class="row" href="' + t.href + '">' +
-        '<div class="row-main"><div class="row-title">' + esc(t.title) + '</div>' +
-        '<div class="row-sub">مستني ملفاتك — اضغط تشوف المطلوب بالتفصيل</div></div>' +
-        '<span class="badge">قيد التجهيز</span></a>';
-    }).join('');
-
     return '' +
       '<section class="hero">' +
-        '<p class="kicker">' + esc(G.name) + ' · تاريخ وطني</p>' +
-        '<h1>تعلم التاريخ الوطني ببساطة</h1>' +
-        '<p class="hero-sub">كل درس في مكان واحد: مذكرته، أسئلته، امتحانه الإلكتروني، وفيديوهاته — مع أ/ عمرو أحمد صقر.</p>' +
-        '<div class="hero-stats">' +
-          '<div class="stat"><b>' + ar(st.mcq) + '</b><span>سؤال اختيار جاهز</span></div>' +
-          '<div class="stat"><b>' + ar(st.lessons) + '</b><span>درس</span></div>' +
-          '<div class="stat"><b>' + ar(st.exams) + '</b><span>امتحان شامل</span></div>' +
-        '</div>' +
+        '<h1>أقوى منصة في التاريخ في الأسئلة المقالية</h1>' +
+        '<p class="hero-sub">أسئلة مقالية بنماذج إجابة من كتاب الوزارة.</p>' +
+        '<p class="hero-sub">فيديوهات حفظ وتصحيح فوري بعد كل سؤال.</p>' +
         '<div class="hero-actions">' +
           '<a class="btn" href="#/lesson/' + state.grade + '/0">ابدأ من أول درس</a>' +
           '<a class="btn btn-ghost" href="#/exams">الامتحانات</a>' +
@@ -417,23 +472,34 @@
         '</div>' +
         (studentToken() ? '' : (fwOn()
           ? '<div class="notice" style="margin-top:10px">الأسبوع المجاني شغال — كل الدروس والامتحانات مفتوحة من غير كود' + (fwUntilText() ? ' لحد ' + esc(fwUntilText()) : '') + '.</div>'
-          : '<div class="notice" style="margin-top:10px"><b>وحدة كاملة مجانية — الدروس والفيديوهات والتلخيص والامتحانات.</b> الباقي بالاشتراك — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>')) +
+          : (trialActive()
+            ? '<div class="notice" style="margin-top:10px"><b>المنصة معاك 7 أيام.</b> الوحدة الأولى مفتوحة بالكامل — فاضل ' + trialLeftText() + '.</div>'
+            : '<div class="notice" style="margin-top:10px"><b>الـ7 أيام المجانية خلصت.</b> اشترك وافتح المنصة كلها — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>'))) +
       '</section>' +
       lastHtml +
+      (flagOn('finalReview')
+        ? '<div class="section-head"><h2>المراجعة النهائية</h2></div>' +
+          '<a class="row" href="#/final-review"><div class="row-main"><div class="row-title">المراجعة النهائية</div>' +
+          '<div class="row-sub">مراجعة شاملة على المنهج كله</div></div><span class="badge">افتح</span></a>'
+        : '') +
       '<div class="section-head"><h2>نتايجي</h2></div>' +
       '<a class="row" href="#/myresults"><div class="row-main"><div class="row-title">محاولاتي ودرجاتي</div>' +
       '<div class="row-sub">كل امتحان حليته محفوظ عند أ/ عمرو</div></div><span class="badge">افتح</span></a>' +
       '<div class="section-head"><h2>الدروس</h2><span class="link">' + ar(st.lessons) + ' دروس</span></div>' +
       (st.lessons
-        ? '<p class="legend">كل درس فيه أربع حاجات: مذكرة، أسئلة، امتحان إلكتروني، فيديو. ✓ جاهز · ⏳ مستني منك.</p>' + lessonList(state.grade)
+        ? lessonList(state.grade)
         : soonCard('دروس ' + (state.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + ' هتظهر هنا أول ما صفحات الشرح تجهز.')) +
       examsBlock() +
-      '<div class="section-head"><h2>لسه محتاجة منك</h2></div>' +
-      '<div class="card card-tight">' + pending + '</div>' +
-      '<div class="notice">' + (state.grade === 'g1'
-        ? '<b>نسخة تجريبية:</b> الأسئلة والامتحانات اللي عليها ✓ من ملفاتك المعتمدة. المذكرات المصممة والشرح والخرائط والفيديوهات لسه مستنية ملفاتها، وكل قسم مكتوب فيه بالتفصيل إيه المطلوب منك.'
-        : '<b>تانية ثانوي:</b> الإجابة الصح لكل سؤال اختيار من كتاب الوزارة نفسه، ومعاها نص الصفحة ورقمها. لو الكتاب مش بيغطي السؤال بيتقال عليه صريح بدل التخمين. المقالي موجودة بإجاباتها النموذجية من الكتاب.') + '</div>' +
       footer();
+  }
+
+  /* المراجعة النهائية — مقفولة خلف مفتاح finalReview، وشكلها هيتحدد بعدين */
+  function viewFinalReview() {
+    setActiveTab('');
+    if (!flagOn('finalReview')) return viewHome();
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="page-head"><p class="eyebrow">المراجعة النهائية</p><h1>المراجعة النهائية</h1>' +
+      '<p class="meta">القسم ده لسه بيتجهز. شكله ومحتواه هيتحددوا بعدين.</p></div>' + footer();
   }
 
   function footer() {
@@ -1756,6 +1822,8 @@
       html = viewAbout();
     } else if (view === 'soon') {
       html = viewSoon(p[1]);
+    } else if (view === 'final-review') {
+      html = viewFinalReview();
     } else {
       html = viewHome();
     }
@@ -1767,6 +1835,7 @@
     if (view === 'home') setTimeout(function () { showInvite('entry'); }, 700);
     if (view === 'quiz' && quiz && quiz.done) setTimeout(function () { showInvite('exam'); }, 900);
     lastView = view;
+    renderTrialBar();
     if (!p.length) setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (view === 'summary') {
@@ -1928,6 +1997,9 @@
   setGrade(state.grade);
   render();
   fwLoad();
+  flagsSync();
+  trialSync();
+  setInterval(function () { renderTrialBar(); }, 60000);
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

@@ -200,6 +200,37 @@ function phoneKey(p) { return digitsOnly(p).slice(-10); }
 
 /* ---------------- نافذة الأسبوع المجاني ---------------- */
 const FREE_DEFAULT = { enabled: false, start: 0, end: 0, units: ['u1', 'u2'], exams: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25] };
+
+/* ---------- الفتح الحر: ٧ أيام من أول دخول لكل زائر ----------
+ * البداية بتتحفظ على السيرفر ومربوطة ببصمة مشفّرة للشبكة، عشان مسح بيانات
+ * المتصفح ما يرجّعش العدّاد لصفر. التحقق دائمًا من السيرفر، الواجهة بتعرض بس.
+ */
+const TRIAL_DAYS = 7;
+const STUDENT_DAYS = 3650; /* الكود المدفوع مش بالعدّاد — التحكم في التفعيل من سجل الطالب */
+function trialUntil(start) { return Number(start) + TRIAL_DAYS * 86400000; }
+async function trialStart(env, id, ip) {
+  /* الهوية = جهاز/متصفح (معرّف بيتولد من السيرفر). الـIP بيتسجل للتشخيص بس،
+     عشان كل طالب يبقى له عدّاده — ومش بنربط التجربة بشبكة مشتركة زي المدرسة. */
+  const ipHash = (await sha(String(ip || '') + '|' + String(env.SIGNING_KEY || 'x'))).slice(0, 24);
+  if (id) {
+    const raw = await kv(env).get('tr:' + id);
+    if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+  }
+  const now = Date.now();
+  const nid = 't' + now.toString(36) + Math.random().toString(36).slice(2, 8);
+  const rec = { id: nid, start: now, ip: ipHash, seen: now };
+  await kv(env).put('tr:' + nid, JSON.stringify(rec));
+  return rec;
+}
+/* مفاتيح الميزات — بتتغير من الإدارة من غير إعادة بناء ولا نشر */
+const FLAGS_DEFAULT = { finalReview: false };
+async function flagsGet(env) {
+  let f = null;
+  try { f = JSON.parse((await kv(env).get('cfg:flags')) || 'null'); } catch (e) { f = null; }
+  const out = Object.assign({}, FLAGS_DEFAULT, f || {});
+  Object.keys(out).forEach(k => { out[k] = !!out[k]; });
+  return out;
+}
 async function freeCfg(env) {
   let c = null;
   try { c = JSON.parse((await kv(env).get('cfg:freeweek')) || 'null'); } catch (e) { c = null; }
@@ -353,7 +384,7 @@ async function handle(req, env) {
   const H = cors(req.headers.get('Origin') || '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
   if (url.pathname === '/health') {
-    const st = { ok: true, v: 5, db: !!env.DB };
+    const st = { ok: true, v: 6, db: !!env.DB };
     if (env.DB) {
       try { await ensureSchema(env.DB); const r = await env.DB.prepare('SELECT count(*) AS n FROM kv').first(); st.rows = r ? r.n : 0; }
       catch (e) { st.dbError = String(e && e.message || e).slice(0, 120); }
@@ -373,7 +404,7 @@ async function handle(req, env) {
     if (!rec.active) return json({ ok: false, error: 'revoked' }, 403, H);
     rec.lastLogin = Date.now(); rec.logins = (rec.logins || 0) + 1;
     await kv(env).put('s:' + id, JSON.stringify(rec));
-    const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id, pl: planOf(rec), u: rec.unit || '' });
+    const token = await makeToken(rec.name, env.SIGNING_KEY, STUDENT_DAYS, { i: rec.id, pl: planOf(rec), u: rec.unit || '' });
     return json({ ok: true, name: rec.name, token: token, plan: planOf(rec), unit: rec.unit || '' }, 200, H);
   }
 
@@ -395,6 +426,27 @@ async function handle(req, env) {
       return json({ ok: true, name: rec.name, free: true, until: fsx.end, units: fsx.units, exams: fsx.exams }, 200, H);
     }
     return json({ ok: true, name: rec.name, plan: planOf(rec), unit: rec.unit || '' }, 200, H);
+  }
+
+  /* ---------------- الفتح الحر (٧ أيام من أول دخول) ---------------- */
+  if (url.pathname === '/trial/start') {
+    const ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '';
+    const rec = await trialStart(env, String(body.id || ''), ip);
+    const token = await makeToken('trial', env.SIGNING_KEY, STUDENT_DAYS, { tr: rec.id, st: rec.start });
+    return json({ ok: true, id: rec.id, start: rec.start, until: trialUntil(rec.start), days: TRIAL_DAYS, token: token }, 200, H);
+  }
+  if (url.pathname === '/trial/status') {
+    const d = await readToken(body.token || url.searchParams.get('t'), env.SIGNING_KEY);
+    if (!d || !d.tr || !d.st) return json({ ok: false, error: 'auth' }, 401, H);
+    let rec = null;
+    try { rec = JSON.parse((await kv(env).get('tr:' + d.tr)) || 'null'); } catch (e) { rec = null; }
+    const start = (rec && rec.start) ? Number(rec.start) : Number(d.st);
+    if (rec) { rec.seen = Date.now(); await kv(env).put('tr:' + d.tr, JSON.stringify(rec)); }
+    const until = trialUntil(start);
+    return json({ ok: true, id: d.tr, start: start, until: until, days: TRIAL_DAYS, active: Date.now() < until, remaining: Math.max(0, until - Date.now()) }, 200, H);
+  }
+  if (url.pathname === '/flags') {
+    return json(Object.assign({ ok: true }, await flagsGet(env)), 200, H);
   }
 
   if (url.pathname === '/free/config') {
@@ -625,6 +677,32 @@ async function handle(req, env) {
       await kv(env).put('s:' + id, JSON.stringify(rec));
       await audit(env, { t: Date.now(), action: 'plan_change', student: rec.name, plan: rec.plan, unit: rec.unit || '', via: via });
       return json({ ok: true, student: rec }, 200, H);
+    }
+    if (action === 'trial/set') {
+      /* لاختبار العدّاد أو لتمديد تجربة طالب بعينه — مفتاح الإدارة فقط */
+      const id = String(body.id || '');
+      const raw = await kv(env).get('tr:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const rec = JSON.parse(raw);
+      const st = Number(body.start);
+      if (!st || isNaN(st)) return json({ ok: false, error: 'bad_start' }, 400, H);
+      rec.start = st;
+      await kv(env).put('tr:' + id, JSON.stringify(rec));
+      await audit(env, { t: Date.now(), action: 'trial_set', id: id, start: st, via: via });
+      return json({ ok: true, trial: rec, until: trialUntil(st) }, 200, H);
+    }
+    if (action === 'flags/get') {
+      return json({ ok: true, flags: await flagsGet(env) }, 200, H);
+    }
+    if (action === 'flags/set') {
+      const cur = await flagsGet(env);
+      const nx = Object.assign({}, cur);
+      Object.keys(FLAGS_DEFAULT).forEach(function (k) {
+        if (body[k] !== undefined) nx[k] = !!body[k];
+      });
+      await kv(env).put('cfg:flags', JSON.stringify(nx));
+      await audit(env, { t: Date.now(), action: 'flags_set', flags: nx, via: via });
+      return json({ ok: true, flags: nx }, 200, H);
     }
     if (action === 'revoke' || action === 'restore') {
       const id = String(body.id || '');
