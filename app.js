@@ -461,7 +461,11 @@
   }
   function allLessonsOf(grade) { return grade === 'g2' ? g2Lessons() : g1Lessons(); }
   function planLessons() {
-    return allLessonsOf(state.grade).filter(function (l) { return !isBankLesson(l); });
+    /* بنمشي على الدروس الجاهزة بس — عشان الخطة ما توجّهش الطالب لحاجة لسه ما نزلتش */
+    var ready = readyLessons(state.grade);
+    return allLessonsOf(state.grade).filter(function (l, i) {
+      return !isBankLesson(l) && ready.indexOf(i) >= 0;
+    });
   }
   function stepHref(grade, li, k) {
     if (k === 'video') return '#/lesson/' + grade + '/' + li;
