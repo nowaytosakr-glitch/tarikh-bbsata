@@ -1209,11 +1209,15 @@
     return '<div class="page-head"><p class="eyebrow">الاشتراك</p><h1>اشترك الآن</h1>' +
       '<p class="meta">وحدة كاملة مجانية تجربها الأول. الاشتراك بيفتح كل حاجة.</p></div>' +
       '<div class="card">' + items + '</div>' +
-      '<div class="card">' +
-        '<div class="kv"><span>السعر</span><b>يحدده أ/ عمرو</b></div>' +
-        '<div class="kv"><span>طريقة الدفع</span><b>تحت التحديد</b></div>' +
-        '<div class="kv"><span>مدة الاشتراك</span><b>تحت التحديد</b></div>' +
-      '</div>' +
+      /* كارت السعر الكامل — متشال من صفحة الاشتراك ٢٩ ديسمبر (السعر لسه تحت التحديد).
+         جاهز للرجوع زي ما هو في دقيقة لما عمرو يحدد السعر:
+        '<div class="card">' +
+          '<div class="kv"><span>السعر</span><b>يحدده أ/ عمرو</b></div>' +
+          '<div class="kv"><span>طريقة الدفع</span><b>تحت التحديد</b></div>' +
+          '<div class="kv"><span>مدة الاشتراك</span><b>تحت التحديد</b></div>' +
+        '</div>' +
+      */
+      '<div class="notice" style="text-align:center;font-size:14px"><b>السعر والدفع: كلمني على واتساب وأنا أظبطك</b></div>' +
       '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك — كلمني على واتساب</a>' +
       '<div class="notice">لو معاك كود طالب جاهز، <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك من هنا</b>.</div>' +
       footer();
