@@ -442,6 +442,193 @@
     }).catch(function () {});
   }
 
+  /* ---------------- رحلة الطالب: خطة شخصية خطوة خطوة ---------------- */
+  var STEPS = [
+    { k: 'video', t: 'فيديو الدرس' },
+    { k: 'essay', t: 'اقرا المقالي بشكل بسيط' },
+    { k: 'summary', t: 'التلخيص' },
+    { k: 'quiz', t: 'الحل' }
+  ];
+  var GUIDE = 'خليك مذاكرة منظمة، ابعد عن العشوائية.';
+  var WELCOME_VIDEO = ''; /* مسار فيديو الترحيب — أول ما يوصل من عمرو */
+  var JOURNEY = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:journey:v1') || '{}'); } catch (e) { return {}; } })();
+  function jSave() { try { localStorage.setItem('ta3lom:journey:v1', JSON.stringify(JOURNEY)); } catch (e) {} }
+  function jDone(grade, li, k) { var r = JOURNEY[grade + ':' + li]; return !!(r && r[k]); }
+  function jMark(grade, li, k) {
+    var key = grade + ':' + li;
+    JOURNEY[key] = JOURNEY[key] || {};
+    if (!JOURNEY[key][k]) { JOURNEY[key][k] = Date.now(); jSave(); }
+  }
+  function allLessonsOf(grade) { return grade === 'g2' ? g2Lessons() : g1Lessons(); }
+  function planLessons() {
+    return allLessonsOf(state.grade).filter(function (l) { return !isBankLesson(l); });
+  }
+  function stepHref(grade, li, k) {
+    if (k === 'video') return '#/lesson/' + grade + '/' + li;
+    if (k === 'essay') return '#/essayexam/' + grade + '/' + li;
+    if (k === 'summary') return '#/summary/' + grade + '/' + (unitOfLessonIdx(grade, li) + 1);
+    return '#/quiz/' + grade + '/lesson/' + li;
+  }
+  function nextStep() {
+    var all = allLessonsOf(state.grade);
+    var ls = planLessons();
+    for (var i = 0; i < ls.length; i++) {
+      var gi = all.indexOf(ls[i]);
+      for (var s = 0; s < STEPS.length; s++) {
+        if (!jDone(state.grade, gi, STEPS[s].k)) {
+          return { li: gi, step: STEPS[s], title: ls[i].title || ls[i].label, href: stepHref(state.grade, gi, STEPS[s].k) };
+        }
+      }
+    }
+    return null;
+  }
+  function jPct() {
+    var ls = planLessons();
+    if (!ls.length) return 0;
+    var all = allLessonsOf(state.grade);
+    var done = 0;
+    ls.forEach(function (l) {
+      var gi = all.indexOf(l);
+      STEPS.forEach(function (st) { if (jDone(state.grade, gi, st.k)) done++; });
+    });
+    return Math.round(done * 100 / (ls.length * STEPS.length));
+  }
+  function journeyBar() {
+    var el = document.getElementById('nextBar');
+    if (!el) return;
+    var n = planLessons().length ? nextStep() : null;
+    if (!n) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    el.innerHTML = '<span>الخطوة اللي بعدها</span><a href="' + n.href + '">' + esc(n.step.t) + ' — ' + esc(n.title) + '</a>';
+  }
+  function planCard() {
+    var ls = planLessons();
+    if (!ls.length) {
+      return '<div class="card"><b>خطتك</b>' +
+        '<p class="meta">محتوى ' + (state.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + ' لسه بينزل. الامتحانات جاهزة تقدر تبدأ بيها، أو غيّر الصف من فوق.</p>' +
+        '<a class="btn" href="#/exams" style="width:100%">افتح الامتحانات</a></div>';
+    }
+    var n = nextStep();
+    if (!n) return '<div class="card"><b>خطتك</b><p class="meta">خلصت كل خطوات الصف ده.</p></div>';
+    var chips = STEPS.map(function (st) {
+      var on = jDone(state.grade, n.li, st.k);
+      return '<span class="jstep' + (on ? ' on' : '') + '">' + (on ? '\u2713 ' : '') + esc(st.t) + '</span>';
+    }).join('');
+    return '<div class="card">' +
+      '<div class="jhead"><b>خطتك</b><span class="jpc">' + jPct() + '%</span></div>' +
+      '<div class="jlesson">' + esc(n.title) + '</div>' +
+      '<div class="jsteps">' + chips + '</div>' +
+      '<div class="jguide">' + esc(GUIDE) + '</div>' +
+      '<a class="btn" href="' + n.href + '" style="width:100%">الخطوة اللي بعدها: ' + esc(n.step.t) + '</a>' +
+      '</div>';
+  }
+  /* سؤال المتابعة اليومي + رسالة الغياب */
+  var CHECK = load('ta3lom:checkin:v1') || { day: '', last: 0, log: {} };
+  if (!CHECK.log) CHECK.log = {};
+  function todayKey() { var t = new Date(); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); }
+  function checkinCard() {
+    if (!planLessons().length) return '';
+    var t = todayKey();
+    if (CHECK.day === t) {
+      return '<div class="notice"><b>سجلت النهاردة: ' + esc(CHECK.log[t] || '') + '</b><br>' + esc(GUIDE) + '</div>';
+    }
+    return '<div class="card"><b>عملت إيه النهاردة يا بطل؟</b>' +
+      '<div class="jsteps">' +
+        '<button class="jstep" data-act="checkin" data-v="خلصت خطوة">خلصت خطوة</button>' +
+        '<button class="jstep" data-act="checkin" data-v="لسه بذاكر">لسه بذاكر</button>' +
+        '<button class="jstep" data-act="checkin" data-v="محتاج مساعدة">محتاج مساعدة</button>' +
+      '</div></div>';
+  }
+  function absenceCard() {
+    if (!CHECK.last) return '';
+    var gap = Math.floor((Date.now() - CHECK.last) / 86400000);
+    if (gap < 2) return '';
+    var n = planLessons().length ? nextStep() : null;
+    return '<div class="notice"><b>وحشتنا يا بطل — فاتك ' + gap + ' يوم.</b><br>' +
+      (n ? 'وقفت عند: ' + esc(n.step.t) + ' — ' + esc(n.title) + '. يلا نكمل من نفس المكان.' : 'يلا نكمل من مكانا.') +
+      '<br>' + esc(GUIDE) + '</div>';
+  }
+  function markSeen() { CHECK.last = Date.now(); save('ta3lom:checkin:v1', CHECK); }
+  /* تسجيل التقدّم من المسارات */
+  function markRouteProgress(view, p) {
+    if (view === 'essayexam' && p[1] && p[2] !== 'exam') {
+      var li = parseInt(p[2], 10);
+      if (!isNaN(li)) jMark(p[1], li, 'essay');
+    }
+    if (view === 'summary' && p[1]) {
+      var u = parseInt(p[2], 10) - 1;
+      allLessonsOf(p[1]).forEach(function (l, i) {
+        if (p[1] === 'g1' || unitOfLessonIdx(p[1], i) === u) jMark(p[1], i, 'summary');
+      });
+    }
+  }
+  /* فيديو الترحيب + أول شاشة «خطتك» */
+  function maybeWelcome() {
+    if (load('ta3lom:welcomed:v1')) return;
+    save('ta3lom:welcomed:v1', Date.now());
+    var w = document.createElement('div');
+    w.className = 'welcome-wrap';
+    w.innerHTML = '<div class="welcome-card">' +
+      (WELCOME_VIDEO
+        ? '<video class="welcome-vid" src="' + esc(WELCOME_VIDEO) + '" autoplay muted playsinline id="welcomeVid"></video>' +
+          '<button class="btn btn-line" type="button" id="welcomeSound" style="width:100%;margin-top:8px">شغّل الصوت</button>'
+        : '') +
+      '<h2>أهلاً بيك يا بطل</h2>' +
+      '<p class="meta">' + esc(GUIDE) + '</p>' +
+      '<button class="btn" type="button" id="welcomeGo" style="width:100%">شوف خطتك</button>' +
+      '</div>';
+    document.body.appendChild(w);
+    var sb = w.querySelector('#welcomeSound');
+    if (sb) sb.addEventListener('click', function () { var v = w.querySelector('#welcomeVid'); if (v) { v.muted = false; v.play(); } });
+    var go = w.querySelector('#welcomeGo');
+    if (go) go.addEventListener('click', function () { if (w.parentNode) w.parentNode.removeChild(w); });
+  }
+
+  /* ---------------- واتساب: قوالب الرسائل + طبقة إرسال ---------------- */
+  var WA_MODE = 'manual';               /* manual = رسالة جاهزة تفتح واتساب | api = مزوّد بيزنس */
+  var WA_API = { endpoint: '', token: '', from: '' };
+  var MSG = {
+    daily: function (d) {
+      return 'أهلاً ' + (d.name || '') + ' 👋\nعملت إيه النهاردة؟\nخطوتك اللي بعدها: ' + (d.step || '') + '\n' + GUIDE;
+    },
+    absence: function (d) {
+      return 'وحشتنا يا ' + (d.name || '') + ' 👋\nفاتك ' + (d.days || 0) + ' يوم.\nوقفت عند: ' + (d.step || '') + '\nيلا نكمل من نفس المكان — ' + GUIDE;
+    },
+    guardian: function (d) {
+      return 'أهلاً ' + (d.guardian || '') + '،\nتقرير سريع عن ' + (d.name || '') + ' في منصة التاريخ:\n' +
+        '• الاشتراك: ' + (d.plan || '') + '\n' +
+        '• آخر محاولة: ' + (d.last || 'لسه ما بدأش') + '\n' +
+        '• عدد المحاولات: ' + (d.attempts || 0) + '\n' +
+        'أ/ عمرو أحمد صقر';
+    },
+    teacher: function (d) {
+      return 'أ/ عمرو، أنا ' + (d.name || '') + '.\nآخر خطوة: ' + (d.step || '') + '\nمحتاج أسأل حضرتك على اللي بعدها.';
+    }
+  };
+  function waNumber(p) {
+    var n = String(p || PHONE).replace(/[^0-9]/g, '');
+    if (n.indexOf('0') === 0) n = '20' + n.slice(1);
+    return n;
+  }
+  function waSend(kind, data, phone) {
+    var text = (MSG[kind] || function () { return ''; })(data || {});
+    if (WA_MODE === 'api' && WA_API.endpoint) {
+      return apiPost(WA_API.endpoint, { to: phone || '', text: text, from: WA_API.from, token: WA_API.token }).catch(function () {});
+    }
+    window.open('https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text), '_blank');
+  }
+  function waTeacher() {
+    var nm = '';
+    try { var st = JSON.parse(localStorage.getItem('ta3lom:student:v1') || 'null'); nm = (st && st.name) || ''; } catch (e) {}
+    var n = planLessons().length ? nextStep() : null;
+    var lastDone = 'لسه في أول خطوة';
+    if (n) {
+      var idx = n.step.k === 'video' ? 0 : n.step.k === 'essay' ? 1 : n.step.k === 'summary' ? 2 : 3;
+      lastDone = idx > 0 ? (STEPS[idx - 1].t + ' — ' + n.title) : ('بدأت في ' + n.title);
+    }
+    waSend('teacher', { name: nm || 'طالب', step: lastDone }, PHONE);
+  }
+
   function viewHome() {
     setActiveTab('home');
     var G = GRADES[state.grade];
@@ -476,6 +663,9 @@
             ? '<div class="notice" style="margin-top:10px"><b>المنصة معاك 7 أيام.</b> الوحدة الأولى مفتوحة بالكامل — فاضل ' + trialLeftText() + '.</div>'
             : '<div class="notice" style="margin-top:10px"><b>الـ7 أيام المجانية خلصت.</b> اشترك وافتح المنصة كلها — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>'))) +
       '</section>' +
+      planCard() +
+      absenceCard() +
+      checkinCard() +
       lastHtml +
       (flagOn('finalReview')
         ? '<div class="section-head"><h2>المراجعة النهائية</h2></div>' +
@@ -1172,6 +1362,7 @@
         return {
           id: s.id, full_name: s.name, code: s.code, active: !!s.active,
           plan: s.plan || 'all', unit: s.unit || '',
+          guardian_name: s.guardianName || '', guardian_phone: s.guardianPhone || '',
           grade: '', attempts: rs.length, best_score: best,
           last_at: last ? new Date(last).toISOString() : null,
           active_codes: s.active ? 1 : 0, logins: s.logins || 0
@@ -1232,6 +1423,7 @@
       '<div class="adm-stats">' +
         '<span>أفضل درجة: <b>' + esc(best) + '</b></span>' +
         '<span>الاشتراك: <b>' + esc(planLabel(s.plan, s.unit)) + '</b></span>' +
+        (s.guardian_phone ? '<span>ولي الأمر: <b>' + esc(s.guardian_name || '—') + ' · ' + esc(s.guardian_phone) + '</b></span>' : '<span>ولي الأمر: <b>مش مسجل</b></span>') +
         '<span>محاولات: <b>' + esc(s.attempts || 0) + '</b></span>' +
         '<span>آخر محاولة: <b>' + (s.last_at ? esc(fmtWhen(s.last_at)) : '—') + '</b></span>' +
         (s.active ? '<span class="adm-ok">الكود شغال</span>' : '<span class="adm-off">الكود مقفول</span>') +
@@ -1239,6 +1431,7 @@
       '<div class="adm-actions">' +
         '<button class="btn btn-line btn-sm" data-act="adm-toggle" data-id="' + esc(s.id) + '" data-on="' + (s.active ? '1' : '0') + '">' + (s.active ? 'أوقف الكود' : 'شغّل الكود') + '</button>' +
         planSelect(s.id, s.plan, s.unit) +
+        '<button class="btn btn-line btn-sm" data-act="adm-wa-guardian" data-id="' + esc(s.id) + '">ابعت لولي الأمر</button>' +
         '<button class="btn btn-line btn-sm" data-act="adm-del" data-id="' + esc(s.id) + '">حذف</button>' +
       '</div></div>';
   }
@@ -1289,11 +1482,13 @@
           '<div class="adm-sub">اكتب اسم الطالب واختار نوع الاشتراك</div>' +
           '<input id="admNewName" class="adm-input" type="text" placeholder="اسم الطالب" style="margin-top:10px">' +
           '<select id="admNewPlan" class="adm-input" style="margin-top:10px">' +
-            '<option value="all">المقرر كامل — ١٥٠ جنيه</option>' +
-            '<option value="u1">وحدة أولى — ٥٠ جنيه</option>' +
-            '<option value="u2">وحدة تانية — ٥٠ جنيه</option>' +
-            '<option value="u3">وحدة تالتة — ٥٠ جنيه</option>' +
+            '<option value="all">المقرر كامل — 150 جنيه</option>' +
+            '<option value="u1">وحدة أولى — 50 جنيه</option>' +
+            '<option value="u2">وحدة تانية — 50 جنيه</option>' +
+            '<option value="u3">وحدة تالتة — 50 جنيه</option>' +
           '</select>' +
+          '<input id="admNewGName" class="adm-input" type="text" placeholder="اسم ولي الأمر (اختياري)" style="margin-top:10px">' +
+          '<input id="admNewGPhone" class="adm-input" type="tel" inputmode="numeric" placeholder="رقم ولي الأمر (اختياري)" style="margin-top:10px">' +
           '<div class="adm-actions" style="margin-top:10px">' +
             '<button class="btn btn-purple" data-act="adm-add-go">اعمل الكود</button>' +
             '<button class="btn btn-line" data-act="adm-add-cancel">إلغاء</button>' +
@@ -1836,6 +2031,9 @@
     if (view === 'quiz' && quiz && quiz.done) setTimeout(function () { showInvite('exam'); }, 900);
     lastView = view;
     renderTrialBar();
+    journeyBar();
+    markRouteProgress(view, p);
+    markSeen();
     if (!p.length) setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (view === 'summary') {
@@ -1914,7 +2112,31 @@
     }
     if (act === 'adm-refresh') { adminState.rows = null; adminState.attempts = null; adminLoad(); return; }
     if (act === 'adm-export') { adminCsv(); return; }
+    if (act === 'checkin') {
+      var v = act === 'checkin' ? (btn.dataset.v || '') : '';
+      var t = todayKey();
+      CHECK.day = t; CHECK.log[t] = v; save('ta3lom:checkin:v1', CHECK);
+      render();
+      return;
+    }
+    if (act === 'wa-teacher') { waTeacher(); return; }
     if (act === 'adm-issue') { adminState.addOpen = true; render(); return; }
+    if (act === 'adm-wa-guardian') {
+      var gid = btn.dataset.id;
+      var row = (adminState.rows || []).filter(function (r) { return r.id === gid; })[0];
+      if (!row) return;
+      if (!row.guardian_phone) { window.alert('مفيش رقم ولي أمر مسجل للطالب ده.'); return; }
+      var lastAtt = null;
+      (adminState.attempts || []).forEach(function (a) { if (!lastAtt && a.full_name === row.full_name) lastAtt = a; });
+      waSend('guardian', {
+        guardian: row.guardian_name || 'ولي الأمر',
+        name: row.full_name,
+        plan: planLabel(row.plan, row.unit),
+        last: lastAtt ? (lastAtt.title + ' — ' + lastAtt.mcq_score + '/' + lastAtt.mcq_total) : 'لسه ما بدأش',
+        attempts: row.attempts || 0
+      }, row.guardian_phone);
+      return;
+    }
     if (act === 'adm-add-cancel') { adminState.addOpen = false; render(); return; }
     if (act === 'adm-add-go') {
       var nmIn = document.getElementById('admNewName');
@@ -1924,6 +2146,9 @@
       var pv = plIn ? plIn.value : 'all';
       if (nm.length < 3) { if (msgEl) msgEl.textContent = 'اكتب اسم الطالب بالكامل'; return; }
       var payload = { name: nm, plan: pv === 'all' ? 'all' : 'unit' };
+      var gN = document.getElementById('admNewGName'), gP = document.getElementById('admNewGPhone');
+      if (gN && gN.value.trim()) payload.guardianName = gN.value.trim();
+      if (gP && gP.value.trim()) payload.guardianPhone = gP.value.trim();
       if (pv !== 'all') payload.unit = pv;
       if (msgEl) msgEl.textContent = 'بيعمل الكود…';
       admFetch('/admin/add', payload).then(function (d) {
@@ -1959,6 +2184,8 @@
     if (act === 'quiz-next') {
       if (quiz.i < quiz.questions.length - 1) { quiz.i++; render(); return; }
       quiz.done = true;
+      jMark(quiz.grade, quiz.idx, 'quiz');
+      journeyBar();
       var correct = quiz.answers.filter(function (a, i) { return a === quiz.questions[i].correct; }).length;
       var d = new Date();
       save('ta3lom:last', {
@@ -1994,12 +2221,25 @@
     }
   });
 
+  document.addEventListener('play', function (e) {
+    var v = e.target;
+    if (!v || v.tagName !== 'VIDEO') return;
+    var cur = location.hash.replace(/^#\/?/, '').split('/');
+    if (cur[0] === 'lesson' && (cur[1] === 'g1' || cur[1] === 'g2')) jMark(cur[1], parseInt(cur[2], 10), 'video');
+    journeyBar();
+  }, true);
+
+  var waFabBtn = document.getElementById('waFab');
+  if (waFabBtn) waFabBtn.addEventListener('click', function () { waTeacher(); });
+
   setGrade(state.grade);
   render();
   fwLoad();
   flagsSync();
   trialSync();
-  setInterval(function () { renderTrialBar(); }, 60000);
+  journeyBar();
+  setInterval(function () { renderTrialBar(); journeyBar(); }, 60000);
+  setTimeout(maybeWelcome, 900);
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

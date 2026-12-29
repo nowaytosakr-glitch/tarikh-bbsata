@@ -69,6 +69,39 @@ button{font-family:inherit}
 .trial-bar b{color:#fff;font-weight:800}
 .trial-bar a{color:#fff;text-decoration:underline}
 .trial-bar.exp{background:rgba(120,24,24,.42);color:#FFD9D9}
+.next-bar{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:5px 12px 6px;font-size:12px;font-weight:700;line-height:1.5;
+  background:rgba(0,0,0,.14);color:#CFE9D8;border-top:1px solid rgba(226,190,110,.18);
+  text-align:center;
+}
+.next-bar[hidden]{display:none}
+.next-bar span{color:#9FD8B4}
+.next-bar a{color:#fff;text-decoration:none;font-weight:800;max-width:74%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* خطة الطالب */
+.jhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.jpc{font-weight:800;color:var(--gold)}
+.jlesson{font-size:14px;font-weight:700;margin-bottom:8px}
+.jsteps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.jstep{
+  border:1px solid rgba(184,134,43,.35);background:rgba(255,255,255,.04);color:inherit;
+  border-radius:999px;padding:7px 11px;font:700 12px/1.2 Cairo,sans-serif;cursor:pointer;
+}
+.jstep.on{background:rgba(90,200,140,.16);border-color:rgba(90,200,140,.55);color:#B8E6C1}
+.jguide{font-size:12px;opacity:.8;margin:4px 0 10px}
+/* فيديو الترحيب */
+.welcome-wrap{position:fixed;inset:0;z-index:9000;background:rgba(7,12,18,.92);display:flex;align-items:center;justify-content:center;padding:18px}
+.welcome-card{background:var(--card,#141B24);border:1px solid rgba(184,134,43,.35);border-radius:18px;padding:16px;width:100%;max-width:380px;text-align:center}
+.welcome-card h2{font-size:19px;margin:10px 0 6px}
+.welcome-vid{width:100%;border-radius:12px;background:#000}
+/* زرار واتساب المستر */
+.fab-wa{
+  position:fixed;z-index:45;bottom:calc(74px + env(safe-area-inset-bottom));left:12px;
+  border:1px solid rgba(37,211,102,.55);background:rgba(18,60,38,.92);color:#C8F7D8;
+  border-radius:999px;padding:8px 13px;font:800 11.5px/1 Cairo,sans-serif;cursor:pointer;
+  box-shadow:0 6px 18px -10px rgba(0,0,0,.8);
+}
+.fab-wa:active{transform:scale(.97)}
 
 /* ---------- screen ---------- */
 .screen{padding:16px 14px calc(132px + env(safe-area-inset-bottom));outline:none}

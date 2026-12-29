@@ -331,6 +331,8 @@ async function issueFor(env, id, via, plan, unit) {
   const srec = { id: sid, name: qrec.name, code: code, active: true, created: now, logins: 0, phone: qrec.phone, grade: qrec.grade };
   if (plan === 'unit') { srec.plan = 'unit'; srec.unit = String(unit || 'u1'); }
   else { srec.plan = 'all'; }
+  if (qrec.guardianName) srec.guardianName = qrec.guardianName;
+  if (qrec.guardianPhone) srec.guardianPhone = qrec.guardianPhone;
   await kv(env).put('s:' + sid, JSON.stringify(srec));
   await kv(env).put('c:' + (await sha(code)), sid);
   qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid;
@@ -600,7 +602,11 @@ async function handle(req, env) {
     }
     const id = 'q_' + ts.toString(36) + Math.random().toString(36).slice(2, 6);
     const tracking = genTracking();
+    const gname = clip(body.guardianName, 80).trim();
+    const gphone = digitsOnly(body.guardianPhone);
     const rec = { id: id, name: name, phone: phone, grade: grade, message: msg, status: 'pending', tracking: tracking, ts: ts };
+    if (gname) rec.guardianName = gname;
+    if (gphone.length >= 10) rec.guardianPhone = gphone;
     await kv(env).put('q:' + id, JSON.stringify(rec));
     await kv(env).put('t:' + tracking, id);
     await kv(env).put(dayKey, id, { expirationTtl: 172800 });
@@ -646,7 +652,7 @@ async function handle(req, env) {
         const r = await kv(env).list({ prefix: 's:', cursor: cursor });
         for (const k of r.keys) {
           const rec = JSON.parse((await kv(env).get(k.name)) || '{}');
-          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null, plan: planOf(rec), unit: rec.unit || '' });
+          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null, plan: planOf(rec), unit: rec.unit || '', guardianName: rec.guardianName || '', guardianPhone: rec.guardianPhone || '' });
         }
         cursor = r.list_complete ? null : r.cursor;
       } while (cursor);
@@ -662,6 +668,10 @@ async function handle(req, env) {
       const rec = { id, name, code, active: true, created: Date.now(), logins: 0 };
       if (body.plan === 'unit') { rec.plan = 'unit'; rec.unit = String(body.unit || 'u1'); }
       else { rec.plan = 'all'; }
+      const gnm = clip(body.guardianName, 80).trim();
+      const gph = digitsOnly(body.guardianPhone);
+      if (gnm) rec.guardianName = gnm;
+      if (gph.length >= 10) rec.guardianPhone = gph;
       await kv(env).put('s:' + id, JSON.stringify(rec));
       await kv(env).put('c:' + (await sha(code)), id);
       return json({ ok: true, student: rec }, 200, H);
@@ -703,6 +713,19 @@ async function handle(req, env) {
       await kv(env).put('cfg:flags', JSON.stringify(nx));
       await audit(env, { t: Date.now(), action: 'flags_set', flags: nx, via: via });
       return json({ ok: true, flags: nx }, 200, H);
+    }
+    if (action === 'student/guardian') {
+      const id = String(body.id || '');
+      const raw = await kv(env).get('s:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const rec = JSON.parse(raw);
+      const gnm = clip(body.guardianName, 80).trim();
+      const gph = digitsOnly(body.guardianPhone);
+      if (gnm) rec.guardianName = gnm; else delete rec.guardianName;
+      if (gph.length >= 10) rec.guardianPhone = gph; else delete rec.guardianPhone;
+      await kv(env).put('s:' + id, JSON.stringify(rec));
+      await audit(env, { t: Date.now(), action: 'guardian_set', student: rec.name, via: via });
+      return json({ ok: true, student: { id: rec.id, guardianName: rec.guardianName || '', guardianPhone: rec.guardianPhone || '' } }, 200, H);
     }
     if (action === 'revoke' || action === 'restore') {
       const id = String(body.id || '');

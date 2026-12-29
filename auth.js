@@ -87,6 +87,8 @@
         '<label for="rqGrade">الصف / المجموعة</label><select id="rqGrade">' +
           '<option>أولى ثانوي</option><option>تانية ثانوي</option><option>ثالثة ثانوي</option><option>أخرى</option>' +
         '</select>' +
+        '<label for="rqGName">اسم ولي الأمر (اختياري)</label><input id="rqGName" type="text" placeholder="اسم ولي الأمر">' +
+        '<label for="rqGPhone">رقم ولي الأمر (اختياري)</label><input id="rqGPhone" type="tel" inputmode="numeric" placeholder="01xxxxxxxxx">' +
         '<label for="rqMsg">رسالة (اختياري)</label><textarea id="rqMsg" placeholder="لو عندك استفسار اكتبه"></textarea>' +
         '<button id="rqGo" type="button">ابعت الطلب</button>' +
         '<div class="err" id="rqErr"></div><div class="ok" id="rqDone"></div>' +
@@ -170,11 +172,13 @@
       var phone = digits(g.querySelector('#rqPhone').value);
       var grade = g.querySelector('#rqGrade').value;
       var message = (g.querySelector('#rqMsg').value || '').trim();
+      var gName = (g.querySelector('#rqGName').value || '').trim();
+      var gPhone = digits(g.querySelector('#rqGPhone').value);
       rqErr.textContent = ''; rqDone.innerHTML = '';
       if (name.length < 3) { rqErr.textContent = 'اكتب اسمك بالكامل'; return; }
       if (phone.length < 10) { rqErr.textContent = 'اكتب رقم موبايل صحيح'; return; }
       rqGo.disabled = true; rqErr.textContent = 'بيبعت…';
-      apiFetch('/request/create', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: name, phone: phone, grade: grade, message: message }) })
+      apiFetch('/request/create', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: name, phone: phone, grade: grade, message: message, guardianName: gName, guardianPhone: gPhone }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           rqGo.disabled = false; rqErr.textContent = '';
