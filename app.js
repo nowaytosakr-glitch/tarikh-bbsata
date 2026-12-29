@@ -31,8 +31,16 @@
   var FREE = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:free:v1') || 'null'); } catch (e) { return null; } })();
   function freeOn() { return !!(FREE && FREE.until && FREE.until > Date.now()); }
   function freeHas(list, k) { return !!(list && list.indexOf(k) >= 0); }
-  function lockedUnit(i) { return freeOn() && !freeHas(FREE.units, 'u' + (i + 1)); }
-  function lockedExam(i) { return freeOn() && !freeHas(FREE.exams, i); }
+  /* نوع اشتراك الطالب: 'all' = المقرر كامل (افتراضي لكل كود قديم)، 'unit' = وحدة واحدة */
+  var PLAN = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:plan:v1') || 'null'); } catch (e) { return null; } })();
+  function planUnit() { return !!(studentToken() && PLAN && PLAN.plan === 'unit'); }
+  function planUnitIdx() {
+    var m = { u1: 0, u2: 1, u3: 2 };
+    var k = (PLAN && PLAN.unit) || 'u1';
+    return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : 0;
+  }
+  function lockedUnit(i) { if (planUnit()) return i !== planUnitIdx(); return freeOn() && !freeHas(FREE.units, 'u' + (i + 1)); }
+  function lockedExam(i) { if (planUnit()) return true; return freeOn() && !freeHas(FREE.exams, i); }
   function unitOfLesson(idx) {
     var off = 0, us = g2Units();
     for (var i = 0; i < us.length; i++) { var n = (us[i].lessons || []).length; if (idx < off + n) return i; off += n; }
@@ -52,6 +60,7 @@
   try {
     window.addEventListener('ta3lom:auth', function () {
       FREE = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:free:v1') || 'null'); } catch (e) { return null; } })();
+      PLAN = (function () { try { return JSON.parse(localStorage.getItem('ta3lom:plan:v1') || 'null'); } catch (e) { return null; } })();
       try { render(); } catch (e) {}
     });
   } catch (e) {}
@@ -170,6 +179,21 @@
       }
       if (view === 'summary' && !isFreeSummary(p[1], p[2])) return paywall('التلخيص ده');
       if (view === 'bank') return paywall('بنك الأسئلة');
+    }
+    /* كود الوحدة: يفتح وحدته بس (دروسها وامتحانات دروسها وتلخيصها)، والباقي شاشة الاشتراك */
+    if (planUnit()) {
+      if (view === 'lesson') {
+        if (p[1] !== 'g2' || unitOfLessonIdx('g2', p[2]) !== planUnitIdx()) return paywall('الدرس ده');
+      } else if (view === 'quiz' || view === 'essayexam') {
+        var plq = (view === 'quiz' && p[2] === 'lesson') || (view === 'essayexam' && p[2] !== 'exam');
+        var pli = (view === 'quiz') ? p[3] : p[2];
+        if (!plq) return examLock('الامتحان الشامل ده');
+        if (p[1] !== 'g2' || unitOfLessonIdx('g2', pli) !== planUnitIdx()) return examLock('امتحان الدرس ده');
+      } else if (view === 'summary') {
+        if (p[1] !== 'g2' || (parseInt(p[2], 10) - 1) !== planUnitIdx()) return paywall('التلخيص ده');
+      } else if (view === 'bank') {
+        return paywall('بنك الأسئلة');
+      }
     }
     if (!freeOn()) return '';
     function page() {
@@ -468,6 +492,13 @@
           '<div class="sum-card-n">جاي قريبًا</div>' +
         '</div>';
       }
+      if (planUnit() && Number(u.unit) - 1 !== planUnitIdx()) {
+        return '<div class="sum-card soon">' +
+          '<div class="sum-card-ic">\uD83D\uDD12</div>' +
+          '<div class="sum-card-tx"><b>' + esc(u.title) + '</b><span>ملخص الوحدة دي برّا نطاق اشتراكك</span></div>' +
+          '<div class="sum-card-n">مقفول</div>' +
+        '</div>';
+      }
       return '<a class="sum-card" href="#/summary/' + esc(state.grade) + '/' + u.unit + '">' +
         '<div class="sum-card-ic">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M8.8 12.5h7M8.8 16h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
@@ -537,7 +568,7 @@
         return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div>' + rows;
       }).join('');
     } else {
-      if (freeOn()) body = lockCard();
+      if (freeOn() || planUnit()) body = lockCard();
       else if (!visibleLessons('g1').length) body = soonCard('دروس أولى ثانوي هتظهر هنا أول ما صفحات الشرح تجهز.');
       else body = lessonList('g1');
     }
@@ -830,6 +861,11 @@
       var ready2e = readyLessons('g2');
       var rows2 = g2l.map(function (l, i) {
         if (ready2e.indexOf(i) < 0) return '';
+        if (lockedUnit(unitOfLessonIdx('g2', i))) {
+          return '<div class="row"><div class="row-num" style="background:#8a7a5a">\uD83D\uDD12</div>' +
+            '<div class="row-main"><div class="row-title">' + esc(l.title || l.label) + '</div>' +
+            '<div class="row-sub">امتحان الدرس ده برّا نطاق اشتراكك</div></div></div>';
+        }
         var ready = (l.mcq || []).some(function (q) { return q.correct != null; });
         return '<a class="row" href="' + (ready ? '#/quiz/g2/lesson/' + i : '#/lesson/g2/' + i) + '">' +
           '<div class="row-num">' + (i + 1) + '</div>' +
@@ -865,7 +901,7 @@
         '<a class="btn btn-line" style="width:100%;margin-top:14px" href="#/bank">افتح بنك الأسئلة كامل</a>' + footer();
     }
 
-    if (freeOn()) return head + lockCard() + footer();
+    if (freeOn() || planUnit()) return head + lockCard() + footer();
     var g1Ready = readyLessons('g1');
     var lessonRows = g1Lessons().map(function (l, i) {
       if (g1Ready.indexOf(i) < 0) return '';
@@ -905,7 +941,7 @@
       '<p class="meta">اضغط على أي درس تشوف أسئلته</p></div>';
 
     if (state.grade === 'g1') {
-      if (freeOn()) return head + lockCard() + footer();
+      if (freeOn() || planUnit()) return head + lockCard() + footer();
       var g1ReadyB = readyLessons('g1');
       var rows = g1Lessons().map(function (l, i) {
         if (g1ReadyB.indexOf(i) < 0) return '';
@@ -984,7 +1020,20 @@
   }
 
   /* ---------------- لوحة الإدارة (شاشة المدرس) — المرحلة الأولى: واجهة ---------------- */
-  var adminState = { key: '', rows: null, attempts: null, loading: false, error: '', demo: false, q: '' };
+  var adminState = { key: '', rows: null, attempts: null, loading: false, error: '', demo: false, q: '', addOpen: false };
+  function planLabel(plan, unit) {
+    if (plan !== 'unit') return 'المقرر كامل';
+    return unit === 'u2' ? 'وحدة تانية' : unit === 'u3' ? 'وحدة تالتة' : 'وحدة أولى';
+  }
+  function planSelect(id, plan, unit) {
+    function opt(v, t) {
+      var on = (v === 'all') ? (plan !== 'unit') : (plan === 'unit' && (unit || 'u1') === v);
+      return '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + t + '</option>';
+    }
+    return '<select class="adm-input" data-act="adm-plan" data-id="' + esc(id) + '" style="max-width:180px;margin:0">' +
+      opt('all', 'المقرر كامل') + opt('u1', 'وحدة أولى') + opt('u2', 'وحدة تانية') + opt('u3', 'وحدة تالتة') +
+      '</select>';
+  }
 
   function adminOn() {
     var a = (window.APP_CONFIG || {}).admin || {};
@@ -1056,6 +1105,7 @@
         });
         return {
           id: s.id, full_name: s.name, code: s.code, active: !!s.active,
+          plan: s.plan || 'all', unit: s.unit || '',
           grade: '', attempts: rs.length, best_score: best,
           last_at: last ? new Date(last).toISOString() : null,
           active_codes: s.active ? 1 : 0, logins: s.logins || 0
@@ -1082,7 +1132,7 @@
 
   function adminCsv() {
     var rows = adminState.rows || [];
-    var head = ['الاسم', 'الكود', 'الحالة', 'عدد المحاولات', 'أفضل درجة', 'آخر محاولة'];
+    var head = ['الاسم', 'الكود', 'الحالة', 'نوع الاشتراك', 'عدد المحاولات', 'أفضل درجة', 'آخر محاولة'];
     function q(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
     function when(iso) {
       if (!iso) return '';
@@ -1092,7 +1142,7 @@
     var lines = [head.map(q).join(',')];
     rows.forEach(function (s) {
       lines.push([
-        s.full_name || '', s.code || '', s.active ? 'شغال' : 'مقفول',
+        s.full_name || '', s.code || '', s.active ? 'شغال' : 'مقفول', planLabel(s.plan, s.unit),
         s.attempts || 0, (s.best_score == null ? '' : s.best_score), when(s.last_at)
       ].map(q).join(','));
     });
@@ -1115,12 +1165,14 @@
         '<span class="adm-sub">' + (s.code ? 'الكود: ' + esc(s.code) : 'بدون كود') + (s.logins ? ' · دخل ' + esc(s.logins) + ' مرة' : '') + '</span></div>' +
       '<div class="adm-stats">' +
         '<span>أفضل درجة: <b>' + esc(best) + '</b></span>' +
+        '<span>الاشتراك: <b>' + esc(planLabel(s.plan, s.unit)) + '</b></span>' +
         '<span>محاولات: <b>' + esc(s.attempts || 0) + '</b></span>' +
         '<span>آخر محاولة: <b>' + (s.last_at ? esc(fmtWhen(s.last_at)) : '—') + '</b></span>' +
         (s.active ? '<span class="adm-ok">الكود شغال</span>' : '<span class="adm-off">الكود مقفول</span>') +
       '</div>' +
       '<div class="adm-actions">' +
         '<button class="btn btn-line btn-sm" data-act="adm-toggle" data-id="' + esc(s.id) + '" data-on="' + (s.active ? '1' : '0') + '">' + (s.active ? 'أوقف الكود' : 'شغّل الكود') + '</button>' +
+        planSelect(s.id, s.plan, s.unit) +
         '<button class="btn btn-line btn-sm" data-act="adm-del" data-id="' + esc(s.id) + '">حذف</button>' +
       '</div></div>';
   }
@@ -1165,6 +1217,23 @@
         return !q || String(s.full_name || '').indexOf(q) >= 0 || String(s.phone || '').indexOf(q) >= 0;
       });
       var attempts = (adminState.attempts || []).slice(0, 15);
+      var addPanel = !adminState.addOpen ? '' :
+        '<div class="card">' +
+          '<b>كود جديد</b>' +
+          '<div class="adm-sub">اكتب اسم الطالب واختار نوع الاشتراك</div>' +
+          '<input id="admNewName" class="adm-input" type="text" placeholder="اسم الطالب" style="margin-top:10px">' +
+          '<select id="admNewPlan" class="adm-input" style="margin-top:10px">' +
+            '<option value="all">المقرر كامل — ١٥٠ جنيه</option>' +
+            '<option value="u1">وحدة أولى — ٥٠ جنيه</option>' +
+            '<option value="u2">وحدة تانية — ٥٠ جنيه</option>' +
+            '<option value="u3">وحدة تالتة — ٥٠ جنيه</option>' +
+          '</select>' +
+          '<div class="adm-actions" style="margin-top:10px">' +
+            '<button class="btn btn-purple" data-act="adm-add-go">اعمل الكود</button>' +
+            '<button class="btn btn-line" data-act="adm-add-cancel">إلغاء</button>' +
+          '</div>' +
+          '<div class="adm-sub" id="admAddMsg" style="margin-top:8px"></div>' +
+        '</div>';
       body =
         '<div class="adm-tools">' +
           '<input id="admQ" class="adm-input" type="search" placeholder="دوّر باسم الطالب أو رقمه" value="' + esc(adminState.q) + '">' +
@@ -1175,6 +1244,7 @@
           '</div>' +
         '</div>' +
         '<div class="adm-count">' + rows.length + ' طالب · ' + (adminState.attempts || []).length + ' محاولة</div>' +
+        addPanel +
         (rows.length ? rows.map(adminCard).join('') : '<div class="notice">مفيش طالب مطابق.</div>') +
         '<div class="section-head"><h2>آخر المحاولات</h2><span class="link">' + attempts.length + '</span></div>' +
         (attempts.length
@@ -1207,17 +1277,21 @@
         '<div class="row-main"><div class="row-sub" style="font-size:13px">' + esc(t) + '</div></div></div>';
     }).join('');
     return '<div class="page-head"><p class="eyebrow">الاشتراك</p><h1>اشترك الآن</h1>' +
-      '<p class="meta">وحدة كاملة مجانية تجربها الأول. الاشتراك بيفتح كل حاجة.</p></div>' +
+      '<p class="meta">الوحدة الأولى مفتوحة مجانًا لأي حد. الباقات بتفتح اللي بعدها.</p></div>' +
       '<div class="card">' + items + '</div>' +
-      /* كارت السعر الكامل — متشال من صفحة الاشتراك ٢٩ ديسمبر (السعر لسه تحت التحديد).
-         جاهز للرجوع زي ما هو في دقيقة لما عمرو يحدد السعر:
-        '<div class="card">' +
-          '<div class="kv"><span>السعر</span><b>يحدده أ/ عمرو</b></div>' +
-          '<div class="kv"><span>طريقة الدفع</span><b>تحت التحديد</b></div>' +
-          '<div class="kv"><span>مدة الاشتراك</span><b>تحت التحديد</b></div>' +
-        '</div>' +
-      */
-      '<div class="notice" style="text-align:center;font-size:14px"><b>السعر والدفع: كلمني على واتساب وأنا أظبطك</b></div>' +
+      /* الكارت القديم «السعر يحدده أ/ عمرو» اتشال خلاص بعد ما عمرو حدد الأسعار ٢٩ ديسمبر. */
+      '<div class="card">' +
+        '<div class="adm-sub" style="margin-bottom:8px">باقة وحدة كاملة</div>' +
+        '<div class="kv"><span>السعر</span><b>٥٠ جنيه</b></div>' +
+        '<div class="kv"><span>بتشمل</span><b>دروس الوحدة + امتحانات دروسها + تلخيصها وفيديوهاتها</b></div>' +
+        '<div class="adm-sub" style="margin:14px 0 8px">باقة المقرر كامل — الترم الأول والتاني</div>' +
+        '<div class="kv"><span>السعر</span><b>١٥٠ جنيه</b></div>' +
+        '<div class="kv"><span>بتشمل</span><b>كل الوحدات وكل الامتحانات والتلخيصات</b></div>' +
+        '<div class="notice" style="margin-top:12px;text-align:center"><b>الوحدة الأولى مفتوحة مجانًا لأي حد.</b></div>' +
+        '<div class="kv" style="margin-top:10px"><span>إنستا باي</span><b>01200964098</b></div>' +
+        '<div class="kv"><span>فودافون كاش</span><b>01043601347</b></div>' +
+      '</div>' +
+      '<div class="notice" style="text-align:center;font-size:14px"><b>بعد التحويل ابعت صورة التحويل على واتساب وهنبعتلك الكود</b></div>' +
       '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك — كلمني على واتساب</a>' +
       '<div class="notice">لو معاك كود طالب جاهز، <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك من هنا</b>.</div>' +
       footer();
@@ -1716,6 +1790,19 @@
     render();
   });
 
+  app.addEventListener('change', function (e) {
+    var sel = e.target && e.target.closest ? e.target.closest('[data-act="adm-plan"]') : null;
+    if (!sel) return;
+    var sid = sel.dataset.id, v = sel.value;
+    var body = { id: sid, plan: v === 'all' ? 'all' : 'unit' };
+    if (v !== 'all') body.unit = v;
+    admFetch('/admin/student/plan', body).then(function (d) {
+      if (!d || !d.ok) { window.alert('مقدرتش أغيّر نوع الاشتراك — جرّب تاني.'); }
+      adminState.rows = null;
+      adminLoad();
+    });
+  });
+
   app.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-act]');
     if (!btn) return;
@@ -1758,12 +1845,25 @@
     }
     if (act === 'adm-refresh') { adminState.rows = null; adminState.attempts = null; adminLoad(); return; }
     if (act === 'adm-export') { adminCsv(); return; }
-    if (act === 'adm-issue') {
-      var nm = window.prompt('اسم الطالب الجديد');
-      if (!nm) return;
-      admFetch('/admin/add', { name: nm }).then(function (d) {
-        if (d && d.ok && d.student) { window.alert('اتعمل كود للطالب: ' + d.student.code); adminState.rows = null; adminLoad(); }
-        else { window.alert('مقدرتش أعمل الكود — جرّب تاني.'); }
+    if (act === 'adm-issue') { adminState.addOpen = true; render(); return; }
+    if (act === 'adm-add-cancel') { adminState.addOpen = false; render(); return; }
+    if (act === 'adm-add-go') {
+      var nmIn = document.getElementById('admNewName');
+      var plIn = document.getElementById('admNewPlan');
+      var msgEl = document.getElementById('admAddMsg');
+      var nm = nmIn ? nmIn.value.trim() : '';
+      var pv = plIn ? plIn.value : 'all';
+      if (nm.length < 3) { if (msgEl) msgEl.textContent = 'اكتب اسم الطالب بالكامل'; return; }
+      var payload = { name: nm, plan: pv === 'all' ? 'all' : 'unit' };
+      if (pv !== 'all') payload.unit = pv;
+      if (msgEl) msgEl.textContent = 'بيعمل الكود…';
+      admFetch('/admin/add', payload).then(function (d) {
+        if (d && d.ok && d.student) {
+          if (msgEl) msgEl.innerHTML = 'اتعمل الكود: <b>' + esc(d.student.code) + '</b> — ' + esc(planLabel(d.student.plan, d.student.unit));
+          adminState.addOpen = false;
+          adminState.rows = null;
+          adminLoad();
+        } else if (msgEl) { msgEl.textContent = 'مقدرتش أعمل الكود — جرّب تاني.'; }
       });
       return;
     }

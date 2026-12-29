@@ -150,7 +150,7 @@
       apiFetch('/login', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ code: code }) })
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (d && d.ok) { save({ token: d.token, name: d.name, at: Date.now() }); location.reload(); }
+          if (d && d.ok) { save({ token: d.token, name: d.name, plan: d.plan || 'all', unit: d.unit || '', at: Date.now() }); location.reload(); }
           else { btn.disabled = false; err.textContent = d && d.error === 'revoked' ? 'الكود ده متوقف — كلّم أ/ عمرو' : 'الكود مش صحيح، راجعه واكتبه تاني'; }
         })
         .catch(function () { btn.disabled = false; err.textContent = 'مش قادر أوصل للسيرفر — جرّب تاني'; });
@@ -244,7 +244,11 @@
   var s = read();
   if (s && s.token && s.free && s.until) {
     try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: s.units || [], exams: s.exams || [], until: s.until })); } catch (e) {}
-  } else if (s && s.token && !s.free) { try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {} }
+  } else if (s && s.token && !s.free) {
+    try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+    /* النوع بيتخزن من الدخول فورًا، والتحقق بعد كده بيأكده — كده القفل بيشتغل حتى لو الشبكة اتأخرت */
+    try { localStorage.setItem('ta3lom:plan:v1', JSON.stringify({ plan: s.plan || 'all', unit: s.unit || '' })); } catch (e) {}
+  }
   if (!s || !s.token) { lockApp(false); notify(); return; }
   lockApp(false);
   if (!s.owner) showName(s.name);
@@ -253,15 +257,19 @@
     .then(function (d) {
       if (!d || !d.ok) {
         try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+        try { localStorage.removeItem('ta3lom:plan:v1'); } catch (e) {}
         clear();
         gate(d && d.error === 'free_ended' ? 'الأسبوع المجاني خلص — اطلب كود من أ/ عمرو' : (s.owner ? 'مفتاح الإدارة اتغير — ادخل تاني' : 'الكود بتاعك اتوقف — كلّم أ/ عمرو أحمد صقر'));
       } else if (d.owner) {
         try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+        try { localStorage.removeItem('ta3lom:plan:v1'); } catch (e) {}
       } else if (d.free) {
         try { localStorage.setItem('ta3lom:free:v1', JSON.stringify({ units: d.units, exams: d.exams, until: d.until })); } catch (e) {}
+        try { localStorage.removeItem('ta3lom:plan:v1'); } catch (e) {}
         showName(d.name);
       } else {
         try { localStorage.removeItem('ta3lom:free:v1'); } catch (e) {}
+        try { localStorage.setItem('ta3lom:plan:v1', JSON.stringify({ plan: d.plan || 'all', unit: d.unit || '' })); } catch (e) {}
         showName(d.name);
       }
       notify();

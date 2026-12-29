@@ -22,7 +22,13 @@ g2Lessons().forEach((l, i) => add('g2|lesson|' + i, l));
 (D.g2.exams || []).forEach((e, i) => add('g2|exam|' + i, e));
 
 const tpl = fs.readFileSync(path.join(__dirname, 'worker.template.js'), 'utf8');
-const out = tpl.replace('__KEYS__', JSON.stringify(keys));
+/* خريطة الدرس → الوحدة (٠-based) — بتستخدم في تفريق أكواد الوحدة عن المقرر الكامل */
+const units = {};
+let off = 0;
+(D.g2.units || []).forEach((u, ui) => {
+  (u.lessons || []).forEach(() => { units['g2|lesson|' + off] = ui; off++; });
+});
+const out = tpl.replace('__KEYS__', JSON.stringify(keys)).replace('__UNITS__', JSON.stringify(units));
 fs.writeFileSync(path.join(__dirname, 'worker.js'), out);
 fs.writeFileSync(path.join(__dirname, 'answerkeys.json'), JSON.stringify(keys, null, 1));
 console.log('worker.js written:', out.length, 'bytes; quizzes:', Object.keys(keys).length);

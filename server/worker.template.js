@@ -8,6 +8,25 @@ const ALLOWED = [
   'https://tarikh-bbsata.pages.dev'
 ];
 const KEYS = __KEYS__;
+const UNITS = __UNITS__;
+
+/* ---------- نوع الاشتراك ----------
+ * 'all' = المقرر كامل (وده الافتراضي لأي كود قديم أو توكن قديم مش شايل نوع).
+ * 'unit' = وحدة واحدة: دروسها + امتحانات دروسها، ومفيش امتحانات شاملة ولا بنك أسئلة.
+ */
+function planOf(rec) { return rec && rec.plan === 'unit' ? 'unit' : 'all'; }
+function unitIdxOf(rec) {
+  const m = { u1: 0, u2: 1, u3: 2 };
+  const k = String((rec && rec.unit) || 'u1');
+  return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : 0;
+}
+function quizInPlan(rec, grade, type, idx) {
+  if (planOf(rec) !== 'unit') return true;
+  if (grade !== 'g2') return false;
+  if (type !== 'lesson') return false;
+  const u = UNITS['g2|lesson|' + idx];
+  return u !== undefined && Number(u) === unitIdxOf(rec);
+}
 
 function cors(o) {
   const ok = ALLOWED.includes(o);
@@ -229,7 +248,7 @@ async function audit(env, entry) {
   await kv(env).put(k, JSON.stringify(entry));
 }
 /* إصدار كود لطلب — مستخدم من اللوحة ومن /admin/issue */
-async function issueFor(env, id, via) {
+async function issueFor(env, id, via, plan, unit) {
   const raw = await kv(env).get('q:' + id);
   if (!raw) return { ok: false, error: 'notfound' };
   const qrec = JSON.parse(raw);
@@ -279,6 +298,8 @@ async function issueFor(env, id, via) {
   const sid = crypto.randomUUID();
   const now = Date.now();
   const srec = { id: sid, name: qrec.name, code: code, active: true, created: now, logins: 0, phone: qrec.phone, grade: qrec.grade };
+  if (plan === 'unit') { srec.plan = 'unit'; srec.unit = String(unit || 'u1'); }
+  else { srec.plan = 'all'; }
   await kv(env).put('s:' + sid, JSON.stringify(srec));
   await kv(env).put('c:' + (await sha(code)), sid);
   qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid;
@@ -332,7 +353,7 @@ async function handle(req, env) {
   const H = cors(req.headers.get('Origin') || '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
   if (url.pathname === '/health') {
-    const st = { ok: true, v: 4, db: !!env.DB };
+    const st = { ok: true, v: 5, db: !!env.DB };
     if (env.DB) {
       try { await ensureSchema(env.DB); const r = await env.DB.prepare('SELECT count(*) AS n FROM kv').first(); st.rows = r ? r.n : 0; }
       catch (e) { st.dbError = String(e && e.message || e).slice(0, 120); }
@@ -352,8 +373,8 @@ async function handle(req, env) {
     if (!rec.active) return json({ ok: false, error: 'revoked' }, 403, H);
     rec.lastLogin = Date.now(); rec.logins = (rec.logins || 0) + 1;
     await kv(env).put('s:' + id, JSON.stringify(rec));
-    const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id });
-    return json({ ok: true, name: rec.name, token: token }, 200, H);
+    const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id, pl: planOf(rec), u: rec.unit || '' });
+    return json({ ok: true, name: rec.name, token: token, plan: planOf(rec), unit: rec.unit || '' }, 200, H);
   }
 
   if (url.pathname === '/verify') {
@@ -373,7 +394,7 @@ async function handle(req, env) {
       if (!fsx.active) return json({ ok: false, error: 'free_ended' }, 401, H);
       return json({ ok: true, name: rec.name, free: true, until: fsx.end, units: fsx.units, exams: fsx.exams }, 200, H);
     }
-    return json({ ok: true, name: rec.name }, 200, H);
+    return json({ ok: true, name: rec.name, plan: planOf(rec), unit: rec.unit || '' }, 200, H);
   }
 
   if (url.pathname === '/free/config') {
@@ -436,6 +457,8 @@ async function handle(req, env) {
     const type = body.type === 'exam' ? 'exam' : 'lesson';
     const idx = parseInt(body.idx, 10);
     if (!(idx >= 0)) return json({ ok: false, error: 'bad_idx' }, 400, H);
+    /* كود الوحدة مش بيحفظ نتيجة برّا وحدته (مش مجرد قفل في الواجهة) */
+    if (!quizInPlan(srec, grade, type, idx)) return json({ ok: false, error: 'scope' }, 403, H);
     const quizKey = grade + '|' + type + '|' + idx;
     const key = KEYS[quizKey];
     const chosen = Array.isArray(body.chosen) ? body.chosen.map(x => parseInt(x, 10)) : null;
@@ -571,7 +594,7 @@ async function handle(req, env) {
         const r = await kv(env).list({ prefix: 's:', cursor: cursor });
         for (const k of r.keys) {
           const rec = JSON.parse((await kv(env).get(k.name)) || '{}');
-          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null });
+          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null, plan: planOf(rec), unit: rec.unit || '' });
         }
         cursor = r.list_complete ? null : r.cursor;
       } while (cursor);
@@ -585,8 +608,22 @@ async function handle(req, env) {
       if (!code) { do { code = genCode(); } while (await kv(env).get('c:' + (await sha(code)))); }
       const id = crypto.randomUUID();
       const rec = { id, name, code, active: true, created: Date.now(), logins: 0 };
+      if (body.plan === 'unit') { rec.plan = 'unit'; rec.unit = String(body.unit || 'u1'); }
+      else { rec.plan = 'all'; }
       await kv(env).put('s:' + id, JSON.stringify(rec));
       await kv(env).put('c:' + (await sha(code)), id);
+      return json({ ok: true, student: rec }, 200, H);
+    }
+    /* تغيير نوع اشتراك طالب موجود من غير إصدار كود جديد */
+    if (action === 'student/plan') {
+      const id = String(body.id || '');
+      const raw = await kv(env).get('s:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const rec = JSON.parse(raw);
+      if (body.plan === 'unit') { rec.plan = 'unit'; rec.unit = String(body.unit || 'u1'); }
+      else { rec.plan = 'all'; delete rec.unit; }
+      await kv(env).put('s:' + id, JSON.stringify(rec));
+      await audit(env, { t: Date.now(), action: 'plan_change', student: rec.name, plan: rec.plan, unit: rec.unit || '', via: via });
       return json({ ok: true, student: rec }, 200, H);
     }
     if (action === 'revoke' || action === 'restore') {
@@ -761,7 +798,7 @@ async function handle(req, env) {
     }
     if (action === 'request/issue') {
       const id = String(body.id || '');
-      const r = await issueFor(env, id, via);
+      const r = await issueFor(env, id, via, body.plan, body.unit);
       if (!r.ok) return json(r, 404, H);
       return json({ ok: true, request: r.request, student: r.student || null }, 200, H);
     }
@@ -787,7 +824,7 @@ async function handle(req, env) {
       const trk = String(body.tracking || '').replace(/[^0-9]/g, '');
       if (!id && trk) id = await idByTracking(env, trk);
       if (!id) return json({ ok: false, error: 'args' }, 400, H);
-      const r = await issueFor(env, id, via);
+      const r = await issueFor(env, id, via, body.plan, body.unit);
       if (!r.ok) return json(r, 404, H);
       return json({ ok: true, already: !!r.already, duplicate: !!r.duplicate, request: r.request }, 200, H);
     }

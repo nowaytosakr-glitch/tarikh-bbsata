@@ -8,6 +8,25 @@ const ALLOWED = [
   'https://tarikh-bbsata.pages.dev'
 ];
 const KEYS = {"g1|lesson|0":"110001311320002","g1|lesson|1":"312022323200100","g1|lesson|2":"331232330302100","g1|lesson|3":"131012320123000","g1|lesson|4":"320230321031000","g1|lesson|5":"010131022002000","g1|lesson|6":"102132213232000","g1|lesson|7":"213021313032000","g1|lesson|8":"003101221123000","g1|exam|0":"02300332333","g1|exam|1":"02123221223","g1|exam|2":"13323131121","g1|exam|3":"03232102310","g1|exam|4":"23002111001","g1|exam|5":"02222010010","g1|exam|6":"12111312222","g1|exam|7":"131121311","g1|exam|8":"0130011013","g1|exam|9":"13330130203","g1|exam|10":"12230132222","g1|exam|11":"0002330331","g1|exam|12":"2333023130","g1|exam|13":"32201201132","g2|lesson|0":"33333122212313301","g2|lesson|1":"22123201001102011121","g2|lesson|2":"110011033112011102","g2|lesson|3":"1323120000000113112","g2|lesson|4":"23331200101031011320","g2|lesson|5":"10100221012111211031011","g2|lesson|6":"21301213020231301321222013","g2|lesson|7":"113001301201301220231201","g2|lesson|8":"3101321020","g2|lesson|9":"030221021031030121","g2|lesson|10":"01011120030113","g2|lesson|11":"0220011123","g2|lesson|12":"303331100","g2|lesson|13":"1221122312","g2|exam|0":"11301301230322011200112031","g2|exam|1":"320001","g2|exam|2":"1312110","g2|exam|3":"020111","g2|exam|4":"1203021111","g2|exam|5":"02100112221","g2|exam|6":"20110121211","g2|exam|7":"03030200120","g2|exam|8":"230131131032","g2|exam|9":"0011120102010200","g2|exam|10":"2000120110","g2|exam|11":"130203103012021","g2|exam|12":"10331211110","g2|exam|13":"01313112120","g2|exam|14":"101000222","g2|exam|15":"0102310020100121322101010210021111301031232","g2|exam|16":"2120201331222302232311122200013320121211013","g2|exam|17":"0122101111213021023313021032302030000103312","g2|exam|18":"23120022111101110","g2|exam|19":"103320323312121311203022","g2|exam|20":"3101332110302130132012303102310","g2|exam|21":"1113001210210112300113001","g2|exam|22":"200101022101223","g2|exam|23":"103302110030110103","g2|exam|24":"01200211133002011132","g2|exam|25":"12031312020321202110333111132","g2|exam|26":"11331231101031031030021001310301213120222131112","g2|exam|27":"31210011121211002202230110313200131313111","g2|exam|28":"2212310310211102103201100302111223011102330110121","g2|exam|29":"01100","g2|exam|30":"001101003230110001110011100110001","g2|exam|31":"000101221301130211111002310122221011","g2|exam|32":"2303310221211003330213","g2|exam|33":"2332012103211130000311","g2|exam|34":"00113112101001223003011230222230010223131010023020120201001","g2|exam|35":"2302101201011101310111201311110121100132","g2|exam|36":"202302113201130121121311","g2|exam|37":"301021201001030133110011313102031012312011","g2|exam|38":"32200331320131103201033211013111110121131","g2|exam|39":"2220001121002123233110","g2|exam|40":"2211111212111","g2|exam|41":"222313000000321102113132120111320","g2|exam|42":"3120021012","g2|exam|43":"0321221101123201","g2|exam|44":"23113110","g2|exam|45":"1111212020","g2|exam|46":"0322112221"};
+const UNITS = {"g2|lesson|0":0,"g2|lesson|1":0,"g2|lesson|2":0,"g2|lesson|3":0,"g2|lesson|4":1,"g2|lesson|5":1,"g2|lesson|6":1,"g2|lesson|7":1,"g2|lesson|8":1,"g2|lesson|9":2,"g2|lesson|10":2,"g2|lesson|11":2,"g2|lesson|12":2,"g2|lesson|13":2};
+
+/* ---------- نوع الاشتراك ----------
+ * 'all' = المقرر كامل (وده الافتراضي لأي كود قديم أو توكن قديم مش شايل نوع).
+ * 'unit' = وحدة واحدة: دروسها + امتحانات دروسها، ومفيش امتحانات شاملة ولا بنك أسئلة.
+ */
+function planOf(rec) { return rec && rec.plan === 'unit' ? 'unit' : 'all'; }
+function unitIdxOf(rec) {
+  const m = { u1: 0, u2: 1, u3: 2 };
+  const k = String((rec && rec.unit) || 'u1');
+  return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : 0;
+}
+function quizInPlan(rec, grade, type, idx) {
+  if (planOf(rec) !== 'unit') return true;
+  if (grade !== 'g2') return false;
+  if (type !== 'lesson') return false;
+  const u = UNITS['g2|lesson|' + idx];
+  return u !== undefined && Number(u) === unitIdxOf(rec);
+}
 
 function cors(o) {
   const ok = ALLOWED.includes(o);
@@ -229,7 +248,7 @@ async function audit(env, entry) {
   await kv(env).put(k, JSON.stringify(entry));
 }
 /* إصدار كود لطلب — مستخدم من اللوحة ومن /admin/issue */
-async function issueFor(env, id, via) {
+async function issueFor(env, id, via, plan, unit) {
   const raw = await kv(env).get('q:' + id);
   if (!raw) return { ok: false, error: 'notfound' };
   const qrec = JSON.parse(raw);
@@ -279,6 +298,8 @@ async function issueFor(env, id, via) {
   const sid = crypto.randomUUID();
   const now = Date.now();
   const srec = { id: sid, name: qrec.name, code: code, active: true, created: now, logins: 0, phone: qrec.phone, grade: qrec.grade };
+  if (plan === 'unit') { srec.plan = 'unit'; srec.unit = String(unit || 'u1'); }
+  else { srec.plan = 'all'; }
   await kv(env).put('s:' + sid, JSON.stringify(srec));
   await kv(env).put('c:' + (await sha(code)), sid);
   qrec.status = 'issued'; qrec.code = code; qrec.studentId = sid;
@@ -332,7 +353,7 @@ async function handle(req, env) {
   const H = cors(req.headers.get('Origin') || '');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
   if (url.pathname === '/health') {
-    const st = { ok: true, v: 4, db: !!env.DB };
+    const st = { ok: true, v: 5, db: !!env.DB };
     if (env.DB) {
       try { await ensureSchema(env.DB); const r = await env.DB.prepare('SELECT count(*) AS n FROM kv').first(); st.rows = r ? r.n : 0; }
       catch (e) { st.dbError = String(e && e.message || e).slice(0, 120); }
@@ -352,8 +373,8 @@ async function handle(req, env) {
     if (!rec.active) return json({ ok: false, error: 'revoked' }, 403, H);
     rec.lastLogin = Date.now(); rec.logins = (rec.logins || 0) + 1;
     await kv(env).put('s:' + id, JSON.stringify(rec));
-    const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id });
-    return json({ ok: true, name: rec.name, token: token }, 200, H);
+    const token = await makeToken(rec.name, env.SIGNING_KEY, 180, { i: rec.id, pl: planOf(rec), u: rec.unit || '' });
+    return json({ ok: true, name: rec.name, token: token, plan: planOf(rec), unit: rec.unit || '' }, 200, H);
   }
 
   if (url.pathname === '/verify') {
@@ -373,7 +394,7 @@ async function handle(req, env) {
       if (!fsx.active) return json({ ok: false, error: 'free_ended' }, 401, H);
       return json({ ok: true, name: rec.name, free: true, until: fsx.end, units: fsx.units, exams: fsx.exams }, 200, H);
     }
-    return json({ ok: true, name: rec.name }, 200, H);
+    return json({ ok: true, name: rec.name, plan: planOf(rec), unit: rec.unit || '' }, 200, H);
   }
 
   if (url.pathname === '/free/config') {
@@ -436,6 +457,8 @@ async function handle(req, env) {
     const type = body.type === 'exam' ? 'exam' : 'lesson';
     const idx = parseInt(body.idx, 10);
     if (!(idx >= 0)) return json({ ok: false, error: 'bad_idx' }, 400, H);
+    /* كود الوحدة مش بيحفظ نتيجة برّا وحدته (مش مجرد قفل في الواجهة) */
+    if (!quizInPlan(srec, grade, type, idx)) return json({ ok: false, error: 'scope' }, 403, H);
     const quizKey = grade + '|' + type + '|' + idx;
     const key = KEYS[quizKey];
     const chosen = Array.isArray(body.chosen) ? body.chosen.map(x => parseInt(x, 10)) : null;
@@ -571,7 +594,7 @@ async function handle(req, env) {
         const r = await kv(env).list({ prefix: 's:', cursor: cursor });
         for (const k of r.keys) {
           const rec = JSON.parse((await kv(env).get(k.name)) || '{}');
-          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null });
+          out.push({ id: rec.id, name: rec.name, code: rec.code || null, active: rec.active, created: rec.created, logins: rec.logins || 0, lastLogin: rec.lastLogin || null, plan: planOf(rec), unit: rec.unit || '' });
         }
         cursor = r.list_complete ? null : r.cursor;
       } while (cursor);
@@ -585,8 +608,22 @@ async function handle(req, env) {
       if (!code) { do { code = genCode(); } while (await kv(env).get('c:' + (await sha(code)))); }
       const id = crypto.randomUUID();
       const rec = { id, name, code, active: true, created: Date.now(), logins: 0 };
+      if (body.plan === 'unit') { rec.plan = 'unit'; rec.unit = String(body.unit || 'u1'); }
+      else { rec.plan = 'all'; }
       await kv(env).put('s:' + id, JSON.stringify(rec));
       await kv(env).put('c:' + (await sha(code)), id);
+      return json({ ok: true, student: rec }, 200, H);
+    }
+    /* تغيير نوع اشتراك طالب موجود من غير إصدار كود جديد */
+    if (action === 'student/plan') {
+      const id = String(body.id || '');
+      const raw = await kv(env).get('s:' + id);
+      if (!raw) return json({ ok: false, error: 'notfound' }, 404, H);
+      const rec = JSON.parse(raw);
+      if (body.plan === 'unit') { rec.plan = 'unit'; rec.unit = String(body.unit || 'u1'); }
+      else { rec.plan = 'all'; delete rec.unit; }
+      await kv(env).put('s:' + id, JSON.stringify(rec));
+      await audit(env, { t: Date.now(), action: 'plan_change', student: rec.name, plan: rec.plan, unit: rec.unit || '', via: via });
       return json({ ok: true, student: rec }, 200, H);
     }
     if (action === 'revoke' || action === 'restore') {
@@ -761,7 +798,7 @@ async function handle(req, env) {
     }
     if (action === 'request/issue') {
       const id = String(body.id || '');
-      const r = await issueFor(env, id, via);
+      const r = await issueFor(env, id, via, body.plan, body.unit);
       if (!r.ok) return json(r, 404, H);
       return json({ ok: true, request: r.request, student: r.student || null }, 200, H);
     }
@@ -787,7 +824,7 @@ async function handle(req, env) {
       const trk = String(body.tracking || '').replace(/[^0-9]/g, '');
       if (!id && trk) id = await idByTracking(env, trk);
       if (!id) return json({ ok: false, error: 'args' }, 400, H);
-      const r = await issueFor(env, id, via);
+      const r = await issueFor(env, id, via, body.plan, body.unit);
       if (!r.ok) return json(r, 404, H);
       return json({ ok: true, already: !!r.already, duplicate: !!r.duplicate, request: r.request }, 200, H);
     }
