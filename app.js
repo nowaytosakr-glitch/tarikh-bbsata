@@ -1282,10 +1282,10 @@
       /* الكارت القديم «السعر يحدده أ/ عمرو» اتشال خلاص بعد ما عمرو حدد الأسعار ٢٩ ديسمبر. */
       '<div class="card">' +
         '<div class="adm-sub" style="margin-bottom:8px">باقة وحدة كاملة</div>' +
-        '<div class="kv"><span>السعر</span><b>٥٠ جنيه</b></div>' +
+        '<div class="kv"><span>السعر</span><b>50 جنيه</b></div>' +
         '<div class="kv"><span>بتشمل</span><b>دروس الوحدة + امتحانات دروسها + تلخيصها وفيديوهاتها</b></div>' +
         '<div class="adm-sub" style="margin:14px 0 8px">باقة المقرر كامل — الترم الأول والتاني</div>' +
-        '<div class="kv"><span>السعر</span><b>١٥٠ جنيه</b></div>' +
+        '<div class="kv"><span>السعر</span><b>150 جنيه</b></div>' +
         '<div class="kv"><span>بتشمل</span><b>كل الوحدات وكل الامتحانات والتلخيصات</b></div>' +
         '<div class="notice" style="margin-top:12px;text-align:center"><b>الوحدة الأولى مفتوحة مجانًا لأي حد.</b></div>' +
         '<div class="kv" style="margin-top:10px"><span>إنستا باي</span><b>01200964098</b></div>' +
