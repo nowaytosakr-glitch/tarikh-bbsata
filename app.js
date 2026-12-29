@@ -14,7 +14,7 @@
   var gradeBtn = document.getElementById('gradeToggle');
   var gradeLabel = document.getElementById('gradeToggleLabel');
 
-  var state = { grade: 'g1' };
+  var state = { grade: 'g2' }; /* الافتراضي تانية ثانوي — هو الصف اللي محتواه جاهز */
   try {
     var g = load('ta3lom:grade');
     if (g === 'g1' || g === 'g2') state.grade = g;
@@ -1553,8 +1553,10 @@
         '<div class="kv"><span>السعر</span><b>150 جنيه</b></div>' +
         '<div class="kv"><span>بتشمل</span><b>كل الوحدات وكل الامتحانات والتلخيصات</b></div>' +
         '<div class="notice" style="margin-top:12px;text-align:center"><b>الوحدة الأولى مفتوحة مجانًا لأي حد.</b></div>' +
-        '<div class="kv" style="margin-top:10px"><span>إنستا باي</span><b>01200964098</b></div>' +
-        '<div class="kv"><span>فودافون كاش</span><b>01043601347</b></div>' +
+        '<div class="kv" style="margin-top:10px"><span>إنستا باي</span><b>01200964098</b>' +
+          '<button class="btn btn-line btn-sm" data-act="copy" data-v="01200964098">انسخ</button></div>' +
+        '<div class="kv"><span>فودافون كاش</span><b>01043601347</b>' +
+          '<button class="btn btn-line btn-sm" data-act="copy" data-v="01043601347">انسخ</button></div>' +
       '</div>' +
       '<div class="notice" style="text-align:center;font-size:14px"><b>بعد التحويل ابعت صورة التحويل على واتساب وهنبعتلك الكود</b></div>' +
       '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك — كلمني على واتساب</a>' +
@@ -2124,6 +2126,14 @@
       return;
     }
     if (act === 'wa-teacher') { waTeacher(); return; }
+    if (act === 'copy') {
+      var val = btn.dataset.v || '';
+      var done = function () { btn.textContent = 'اتنسخ ✓'; setTimeout(function () { btn.textContent = 'انسخ'; }, 1600); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(done).catch(function () { window.prompt('انسخ الرقم:', val); });
+      } else { window.prompt('انسخ الرقم:', val); }
+      return;
+    }
     if (act === 'adm-issue') { adminState.addOpen = true; render(); return; }
     if (act === 'adm-wa-guardian') {
       var gid = btn.dataset.id;
