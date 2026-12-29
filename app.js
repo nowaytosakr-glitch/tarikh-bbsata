@@ -2243,8 +2243,8 @@
     journeyBar();
   }, true);
 
-  var waFabBtn = document.getElementById('waFab');
-  if (waFabBtn) waFabBtn.addEventListener('click', function () { waTeacher(); });
+  var waTopBtn = document.getElementById('waTop');
+  if (waTopBtn) waTopBtn.addEventListener('click', function () { waTeacher(); });
 
   setGrade(state.grade);
   render();
