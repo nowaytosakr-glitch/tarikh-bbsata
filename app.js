@@ -279,6 +279,14 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function ar(n) { return String(n); }
+  /* صيغة عدد الدروس بالعربي: 1 درس / 2 درسان / 3-10 دروس / 11+ درس */
+  function lessonsLabel(n) {
+    n = parseInt(n, 10) || 0;
+    if (n === 1) return ar(n) + ' درس';
+    if (n === 2) return 'درسان';
+    if (n >= 3 && n <= 10) return ar(n) + ' دروس';
+    return ar(n) + ' درس';
+  }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 
@@ -569,6 +577,9 @@
   /* فيديو الترحيب + أول شاشة «خطتك» */
   function maybeWelcome() {
     if (load('ta3lom:welcomed:v1')) return;
+    /* داخل من لينك درس أو امتحان (واتساب)؟ ما نغطّيش المحتوى */
+    var deep = (location.hash || '').replace(/^#\/?/, '').split('/')[0];
+    if (deep && deep !== 'home') return;
     save('ta3lom:welcomed:v1', Date.now());
     var w = document.createElement('div');
     w.className = 'welcome-wrap';
@@ -679,7 +690,7 @@
       '<div class="section-head"><h2>نتايجي</h2></div>' +
       '<a class="row" href="#/myresults"><div class="row-main"><div class="row-title">محاولاتي ودرجاتي</div>' +
       '<div class="row-sub">كل امتحان حليته محفوظ عند أ/ عمرو</div></div><span class="badge">افتح</span></a>' +
-      '<div class="section-head"><h2>الدروس</h2><span class="link">' + ar(st.lessons) + ' دروس</span></div>' +
+      '<div class="section-head"><h2>الدروس</h2><span class="link">' + lessonsLabel(st.lessons) + '</span></div>' +
       (st.lessons
         ? lessonList(state.grade)
         : soonCard('دروس ' + (state.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + ' هتظهر هنا أول ما صفحات الشرح تجهز.')) +

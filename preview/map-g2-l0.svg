@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1700" viewBox="0 0 1240 1700" font-family="Cairo, Noto Sans Arabic, sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35E0A1"/><stop offset="1" stop-color="#8F7BE8"/></linearGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity="0.5"/></filter></defs>
+<rect width="1240" height="1700" fill="#070C12"/><rect width="1240" height="8" fill="url(#g)"/>
+<text x="620" y="92" direction="rtl" text-anchor="middle" font-size="40" font-weight="900" fill="#EAF2F7" opacity="1">بناء الدولة المصرية واستمرارها عبر التاريخ</text>
+<text x="1180" y="140" direction="rtl" text-anchor="start" font-size="23" font-weight="600" fill="#7C93A3" opacity="1">خريطة ذهنية · الدرس الأول — الوحدة الأولى · تانية ثانوي</text>
+<line x1="1180" y1="164" x2="60" y2="164" stroke="#E2BE6E" stroke-width="3" opacity="0.5" stroke-linecap="round"/>
+<rect x="330" y="184" width="580" height="124" rx="26" fill="#131E29" stroke="#35E0A1" stroke-width="3" filter="url(#sh)"/>
+<text x="620" y="250" direction="rtl" text-anchor="middle" font-size="40" font-weight="900" fill="#35E0A1" opacity="1">الدولة المصرية</text>
+<text x="620" y="288" direction="rtl" text-anchor="middle" font-size="21" font-weight="600" fill="#A9BECD" opacity="1">مفهومها · أركانها · مقوماتها · استمرارها</text>
+<rect x="60" y="352" width="1120" height="78" rx="18" fill="#131E29" stroke="#35E0A1" stroke-width="2.5"/>
+<circle cx="1140" cy="391" r="9" fill="#35E0A1"/>
+<text x="1118" y="402" direction="rtl" text-anchor="start" font-size="32" font-weight="900" fill="#35E0A1" opacity="1">مفهوم الدولة</text>
+<text x="310" y="400" direction="rtl" text-anchor="middle" font-size="19" font-weight="600" fill="#7C93A3" opacity="1">كتاب الوزارة ص ١١</text>
+<rect x="629.0" y="444" width="551.0" height="64" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="476" r="6" fill="#35E0A1"/>
+<text x="1138.0" y="484" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">وحدة سياسية</text>
+<rect x="60" y="444" width="551.0" height="64" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="476" r="6" fill="#35E0A1"/>
+<text x="569.0" y="484" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">حيز جغرافي محدد</text>
+<rect x="629.0" y="520" width="551.0" height="64" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="552" r="6" fill="#35E0A1"/>
+<text x="1138.0" y="560" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">شعب مقيم إقامة دائمة</text>
+<rect x="60" y="520" width="551.0" height="64" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="552" r="6" fill="#35E0A1"/>
+<text x="569.0" y="560" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">سلطة تنظّم الأنشطة</text>
+<rect x="629.0" y="596" width="551.0" height="64" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="628" r="6" fill="#35E0A1"/>
+<text x="1138.0" y="636" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">سيادة داخلية وخارجية</text>
+<rect x="60" y="596" width="551.0" height="64" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="628" r="6" fill="#35E0A1"/>
+<text x="569.0" y="636" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الأمن والاستقرار هدفها</text>
+<rect x="60" y="678" width="1120" height="78" rx="18" fill="#131E29" stroke="#E2BE6E" stroke-width="2.5"/>
+<circle cx="1140" cy="717" r="9" fill="#E2BE6E"/>
+<text x="1118" y="728" direction="rtl" text-anchor="start" font-size="32" font-weight="900" fill="#E2BE6E" opacity="1">أركان الدولة</text>
+<text x="310" y="726" direction="rtl" text-anchor="middle" font-size="19" font-weight="600" fill="#7C93A3" opacity="1">كتاب الوزارة ص ١١–١٤</text>
+<rect x="629.0" y="770" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="802" r="6" fill="#E2BE6E"/>
+<text x="1138.0" y="810" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الشعب</text>
+<text x="1138.0" y="840" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">مشاركة · أمن · تنمية · هوية · دفاع</text>
+<rect x="60" y="770" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="802" r="6" fill="#E2BE6E"/>
+<text x="569.0" y="810" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الحيز الجغرافي</text>
+<text x="569.0" y="840" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">يابس · مياه إقليمية · مجال جوي</text>
+<rect x="629.0" y="874" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="906" r="6" fill="#E2BE6E"/>
+<text x="1138.0" y="914" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">السلطة</text>
+<text x="1138.0" y="944" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">تشريعية · تنفيذية · قضائية</text>
+<rect x="60" y="874" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="906" r="6" fill="#E2BE6E"/>
+<text x="569.0" y="914" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">السيادة</text>
+<text x="569.0" y="944" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">داخلية وخارجية</text>
+<rect x="60" y="984" width="1120" height="78" rx="18" fill="#131E29" stroke="#8F7BE8" stroke-width="2.5"/>
+<circle cx="1140" cy="1023" r="9" fill="#8F7BE8"/>
+<text x="1118" y="1034" direction="rtl" text-anchor="start" font-size="32" font-weight="900" fill="#8F7BE8" opacity="1">مقومات النشأة والاستمرار</text>
+<text x="310" y="1032" direction="rtl" text-anchor="middle" font-size="19" font-weight="600" fill="#7C93A3" opacity="1">كتاب الوزارة ص ١٦–١٨</text>
+<rect x="629.0" y="1076" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="1108" r="6" fill="#8F7BE8"/>
+<text x="1138.0" y="1116" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الموقع الجغرافي</text>
+<text x="1138.0" y="1146" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">قلب قارات العالم القديم</text>
+<rect x="60" y="1076" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="1108" r="6" fill="#8F7BE8"/>
+<text x="569.0" y="1116" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الموارد والنيل</text>
+<text x="569.0" y="1146" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">ري · سدود · عمل جماعي</text>
+<rect x="629.0" y="1180" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="1212" r="6" fill="#8F7BE8"/>
+<text x="1138.0" y="1220" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">التجانس البشري</text>
+<text x="1138.0" y="1250" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">بوتقة ثقافية واحدة</text>
+<rect x="60" y="1180" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="1212" r="6" fill="#8F7BE8"/>
+<text x="569.0" y="1220" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الحكومة المركزية</text>
+<text x="569.0" y="1250" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">توحيد القطرين — مينا</text>
+<rect x="629.0" y="1284" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="1156.0" cy="1316" r="6" fill="#8F7BE8"/>
+<text x="1138.0" y="1324" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">القوة العسكرية</text>
+<text x="1138.0" y="1354" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">جيش من أبناء مصر</text>
+<rect x="60" y="1284" width="551.0" height="92" rx="15" fill="#0F1720" stroke="#243444" stroke-width="1.6"/>
+<circle cx="587.0" cy="1316" r="6" fill="#8F7BE8"/>
+<text x="569.0" y="1324" direction="rtl" text-anchor="start" font-size="25" font-weight="800" fill="#EAF2F7" opacity="1">الحفاظ على الهوية</text>
+<text x="569.0" y="1354" direction="rtl" text-anchor="start" font-size="19" font-weight="600" fill="#A9BECD" opacity="1">تراث · مناسبات · فنون</text>
+<rect x="60" y="1424" width="1120" height="86" rx="20" fill="#131E29" stroke="#E2BE6E" stroke-width="2.5"/>
+<text x="620" y="1478" direction="rtl" text-anchor="middle" font-size="27" font-weight="800" fill="#E2BE6E" opacity="1">النتيجة: قيام الدولة ← ترسيخ دعامتها ← استمرارها عبر العصور</text>
+<text x="620" y="1558" direction="rtl" text-anchor="middle" font-size="19" font-weight="600" fill="#7C93A3" opacity="1">تعلم التاريخ الوطني ببساطة · أ/ عمرو أحمد صقر</text>
+</svg>
