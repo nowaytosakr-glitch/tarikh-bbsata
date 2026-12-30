@@ -102,6 +102,10 @@
    * دلوقتي: الوحدة الأولى من تانية ثانوي (دروسها + فيديوهاتها + تلخيصها + امتحانات دروسها).
    */
   var FREE_UNITS = { g2: [0] };
+  /* أولى ثانوي مفتوحة مجانًا لحد ٨ يناير ٢٠٢٧ آخر اليوم بتوقيت القاهرة */
+  var G1_FREE_UNTIL = Date.parse('2027-01-09T00:00:00+02:00');
+  function g1Open() { return Date.now() < G1_FREE_UNTIL; }
+  function g1FreeText() { return 'سنة أولى مفتوحة مجانًا لحد ٨ يناير'; }
   /* فيديو صفحة الاشتراك — سيبها فاضية لحد ما عمرو يبعت الفيديو */
   var SUB_VIDEO = '';
   function unitOfLessonIdx(grade, idx) {
@@ -115,10 +119,12 @@
     return -1;
   }
   function isFreeLesson(grade, idx) {
+    if (grade === 'g1' && g1Open()) return true;
     if (!trialActive()) return false; /* بعد الـ7 أيام أول وحدة بتتقفل */
     return (FREE_UNITS[grade] || []).indexOf(unitOfLessonIdx(grade, idx)) >= 0;
   }
   function isFreeSummary(grade, unitIdx) {
+    if (grade === 'g1' && g1Open()) return true;
     if (!trialActive()) return false;
     /* رقم الوحدة في الرابط ١-based: /summary/g2/1 = الوحدة الأولى */
     return grade === 'g2' && (FREE_UNITS.g2 || []).indexOf(parseInt(unitIdx, 10) - 1) >= 0;
@@ -201,6 +207,8 @@
   function routeLock(view, p) {
     /* المجاني = وحدة كاملة (FREE_UNITS). أي حاجة برّاها بتفتح شاشة الاشتراك. */
     if (!studentToken()) {
+      /* أولى ثانوي مفتوحة بالكامل لحد ٨ يناير */
+      if (g1Open() && (p[1] === 'g1' || (view === 'bank' && state.grade === 'g1'))) return '';
       if (view === 'lesson' && (p[1] === 'g1' || p[1] === 'g2') && !isFreeLesson(p[1], p[2])) return paywall('الدرس ده');
       if (view === 'quiz' || view === 'essayexam') {
         var g = p[1];
@@ -418,6 +426,12 @@
   function renderTrialBar() {
     var el = document.getElementById('trialBar');
     if (!el) return;
+    if (!studentToken() && state.grade === 'g1' && g1Open()) {
+      el.hidden = false;
+      el.className = 'trial-bar';
+      el.innerHTML = '<span>' + g1FreeText() + '</span><b>كل الدروس والامتحانات مفتوحة</b>';
+      return;
+    }
     if (studentToken() || !TRIAL || !TRIAL.until) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
     if (trialActive()) {
@@ -673,11 +687,13 @@
           '<a class="btn btn-ghost" href="#/exams">الامتحانات</a>' +
           (studentToken() ? '' : '<button class="btn btn-ghost" type="button" data-act="open-gate">عندك كود؟ ادخل</button>') +
         '</div>' +
-        (studentToken() ? '' : (fwOn()
+        (studentToken() ? '' : (state.grade === 'g1' && g1Open()
+          ? '<div class="notice" style="margin-top:10px"><b>' + g1FreeText() + '.</b> كل الدروس والمذكرات والفيديوهات والامتحانات وبنك الأسئلة مفتوحين من غير كود.</div>'
+          : (fwOn()
           ? '<div class="notice" style="margin-top:10px">الأسبوع المجاني شغال — كل الدروس والامتحانات مفتوحة من غير كود' + (fwUntilText() ? ' لحد ' + esc(fwUntilText()) : '') + '.</div>'
           : (trialActive()
             ? '<div class="notice" style="margin-top:10px"><b>المنصة معاك 7 أيام.</b> الوحدة الأولى مفتوحة بالكامل — فاضل ' + trialLeftText() + '.</div>'
-            : '<div class="notice" style="margin-top:10px"><b>الـ7 أيام المجانية خلصت.</b> اشترك وافتح المنصة كلها — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>'))) +
+            : '<div class="notice" style="margin-top:10px"><b>الـ7 أيام المجانية خلصت.</b> اشترك وافتح المنصة كلها — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>')))) +
       '</section>' +
       planCard() +
       absenceCard() +
