@@ -1,4 +1,4 @@
-window.APP_DATA ={
+window.APP_DATA = {
  "g1": {
   "lessons": [
    {
