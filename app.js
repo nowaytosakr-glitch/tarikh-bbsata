@@ -370,7 +370,7 @@
       '</div>';
   }
 
-  function lessonCardHtml(grade, idx) {
+  function lessonCardHtml(grade, idx, no) {
     var l = grade === 'g1' ? g1Lessons()[idx] : g2Lessons()[idx];
     if (!l) return '';
     var p = lessonParts(grade, idx);
@@ -378,7 +378,7 @@
     var sub = (grade === 'g2' && l.label ? esc(l.label) + ' · ' : '') + p.mcq + ' اختيار · ' + p.essay + ' مقالي';
     return '<a class="lcard" href="#/lesson/' + grade + '/' + idx + '">' +
       '<div class="lcard-top">' +
-        '<div class="row-num">' + (idx + 1) + '</div>' +
+        '<div class="row-num">' + (no || (idx + 1)) + '</div>' +
         '<div class="row-main"><div class="row-title">' + esc(title) + '</div>' +
         '<div class="row-sub">' + sub + '</div></div>' + goIcon() +
       '</div>' + partChips(p) + '</a>';
@@ -387,12 +387,13 @@
   function lessonList(grade) {
     var list = grade === 'g1' ? g1Lessons() : g2Lessons();
     var ready = readyLessons(grade);
-    var out = '';
+    var out = '', shown = 0;
     for (var i = 0; i < list.length; i++) {
       /* أي درس بدون صفحات شرح مش بيتعرض للطالب (أولى ثانوي والوحدة التالتة) */
       if (ready.indexOf(i) < 0) continue;
       if (isBankLesson(list[i])) continue;
-      out += lessonCardHtml(grade, i);
+      shown++;
+      out += lessonCardHtml(grade, i, shown);
     }
     return out;
   }
@@ -830,10 +831,12 @@
           return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + lockCard();
         }
         var ready2 = readyLessons('g2');
+        var inUnit = 0;
         var rows = (u.lessons || []).map(function (l) {
           var gi = g2Lessons().indexOf(l);
           if (isBankLesson(l) || ready2.indexOf(gi) < 0) return '';
-          return lessonCardHtml('g2', gi);
+          inUnit++;
+          return lessonCardHtml('g2', gi, inUnit);
         }).join('');
         if (!rows) return '<div class="section-head"><h2>' + esc(u.name) + '</h2></div>' + soonCard('دروس الوحدة دي هتظهر هنا أول ما صفحات الشرح تجهز.');
         return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div>' + rows;
@@ -1598,6 +1601,22 @@
   }
 
   /* ---------------- quiz ---------------- */
+  var QKEY = 'ta3lom:quiz:v1';
+  function quizSave() {
+    try {
+      if (!quiz || quiz.done) { localStorage.removeItem(QKEY); return; }
+      localStorage.setItem(QKEY, JSON.stringify({ g: quiz.grade, t: quiz.type, x: quiz.idx, i: quiz.i, a: quiz.answers }));
+    } catch (e) {}
+  }
+  function quizRestore(grade, type, idx, qs) {
+    try {
+      var s = JSON.parse(localStorage.getItem(QKEY) || 'null');
+      if (!s || s.g !== grade || s.t !== type || String(s.x) !== String(idx)) return null;
+      if (!s.a || s.a.length !== qs.length) return null;
+      if (typeof s.i !== 'number' || s.i < 0 || s.i >= qs.length) return null;
+      return s;
+    } catch (e) { return null; }
+  }
   function startQuiz(grade, type, idx) {
     idx = parseInt(idx, 10);
     var src = grade === 'g1' ? (type === 'exam' ? g1Exams()[idx] : g1Lessons()[idx]) : (type === 'exam' ? g2Exams()[idx] : g2Lessons()[idx]);
@@ -1611,7 +1630,10 @@
     }).filter(function (q) { return q.correct != null; });
     if (!qs.length) return null;
     var title = (type === 'exam') ? src.title : (grade === 'g1' ? cleanLessonTitle(src.title) : (src.title || src.label));
-    return { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false };
+    var q0 = { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false };
+    var st = quizRestore(grade, type, idx, qs);
+    if (st) { q0.i = st.i; q0.answers = st.a; }
+    return q0;
   }
 
   function explainFor(q) {
@@ -2140,9 +2162,14 @@
     if (act === 'copy') {
       var val = btn.dataset.v || '';
       var done = function () { btn.textContent = 'اتنسخ ✓'; setTimeout(function () { btn.textContent = 'انسخ'; }, 1600); };
+      var manual = function () {
+        btn.textContent = val;
+        btn.style.direction = 'ltr';
+        setTimeout(function () { btn.textContent = 'انسخ'; btn.style.direction = ''; }, 7000);
+      };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(val).then(done).catch(function () { window.prompt('انسخ الرقم:', val); });
-      } else { window.prompt('انسخ الرقم:', val); }
+        navigator.clipboard.writeText(val).then(done).catch(manual);
+      } else { manual(); }
       return;
     }
     if (act === 'adm-issue') { adminState.addOpen = true; render(); return; }
@@ -2203,12 +2230,14 @@
       if (quiz.answers.length > quiz.i) return;
       var pick = parseInt(btn.dataset.i, 10);
       quiz.answers[quiz.i] = pick;
+      quizSave();
       render();
       return;
     }
     if (act === 'quiz-next') {
-      if (quiz.i < quiz.questions.length - 1) { quiz.i++; render(); return; }
+      if (quiz.i < quiz.questions.length - 1) { quiz.i++; quizSave(); render(); return; }
       quiz.done = true;
+      try { localStorage.removeItem(QKEY); } catch (e) {}
       jMark(quiz.grade, quiz.idx, 'quiz');
       journeyBar();
       var correct = quiz.answers.filter(function (a, i) { return a === quiz.questions[i].correct; }).length;
