@@ -899,6 +899,28 @@
     return '<span class="part-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + (paths[kind] || '') + '</svg></span>';
   }
 
+  /* ملخص سريع لدرس أولى ثانوي — كله من نص الكتاب (أقسام الدرس + استدلالات الأسئلة بأرقام الصفحات) */
+  function g1SummaryHtml(grade, idx) {
+    if (grade !== 'g1') return '';
+    var S = (window.G1_SUMMARY || {})[String(idx)];
+    if (!S) return '';
+    var secs = (S.sections || []).map(function (sec) {
+      return '<div class="gsum-sec">' +
+        '<div class="gsum-h">' + esc(sec.t) + '</div>' +
+        '<ul class="gsum-ul">' + (sec.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>' +
+        '</div>';
+    }).join('');
+    var top = (S.top || []).map(function (t) {
+      return '<li>' + esc(t.t) + (t.p ? ' <span class="gsum-pg">ص ' + esc(t.p) + '</span>' : '') + '</li>';
+    }).join('');
+    return '<div class="gsum">' +
+      '<div class="gsum-top"><b>ملخص سريع</b><span>' + esc(S.title || '') + (S.pages ? ' · ص ' + esc(S.pages) : '') + '</span></div>' +
+      secs +
+      (top ? '<div class="gsum-sec gsum-key"><div class="gsum-h">أهم ٥ نقاط تحفظها</div><ol class="gsum-ol">' + top + '</ol></div>' : '') +
+      '<div class="gsum-foot">كل النقاط فوق من نص الكتاب — أرقام الصفحات جنب كل نقطة.</div>' +
+      '</div>';
+  }
+
   function viewLesson(grade, idx) {
     setActiveTab('notes');
     idx = parseInt(idx, 10);
@@ -1041,7 +1063,7 @@
       '</div>' +
       '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">' + (sumEntry ? '5 حاجات' : '4 حاجات') + '</span></div>' +
       parts +
-      '<div class="section-head" id="sec-sharh"><h2>الشرح</h2><span class="link">' + (lpPages.length ? lpPages.length + ' صفحة' : 'لسه') + '</span></div>' +
+      '<div class="section-head" id="sec-sharh"><h2>الشرح</h2><span class="link">' + (lpPages.length ? lpPages.length + ' صفحة' : (g1SummaryHtml(grade, idx) ? 'ملخص سريع' : 'لسه')) + '</span></div>' +
       (lpPages.length
         ? '<div class="sum-pages">' + lpPages.map(function (pg, i) {
             var src = (typeof pg === 'string') ? pg : pg.src;
@@ -1052,7 +1074,7 @@
               '<figcaption>دوس على الصفحة تفتحها بحجم كامل وتكبّرها</figcaption>' +
             '</figure>';
           }).join('') + '</div>'
-        : '<div class="card soon-card">صفحات شرح الدرس هتتنزل هنا أول ما تيجي — كل درس في مكانه.</div>') +
+        : (g1SummaryHtml(grade, idx) || '<div class="card soon-card">صفحات شرح الدرس هتتنزل هنا أول ما تيجي — كل درس في مكانه.</div>')) +
       (lessonVideo || unitVideo
         ? '<div class="section-head"><h2>فيديوهات الشرح</h2><span class="link">' + ((lessonVideo && unitVideo) ? 'فيديوهين' : 'فيديو') + '</span></div>' +
           (lessonVideo

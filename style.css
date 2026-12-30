@@ -512,3 +512,17 @@ details.q summary .qn{
 .sub-video{display:none}
 .sub-video video{width:100%;border-radius:14px;display:block}
 .sub-video:has(video){display:block;margin:0 0 12px}
+
+/* ملخص سريع لدرس أولى ثانوي */
+.gsum{background:rgba(255,255,255,.02);border:1px solid rgba(226,190,110,.28);border-radius:16px;padding:14px 14px 10px;margin:6px 0 18px}
+.gsum-top{display:flex;flex-direction:column;gap:2px;padding-bottom:10px;border-bottom:1px solid rgba(226,190,110,.18);margin-bottom:10px}
+.gsum-top b{color:#E2BE6E;font-size:16px}
+.gsum-top span{color:#cfc8dc;font-size:13px}
+.gsum-sec{margin:12px 0}
+.gsum-h{font-weight:700;color:#EFE7FF;font-size:15px;margin-bottom:6px}
+.gsum-ul,.gsum-ol{margin:0;padding-inline-start:20px}
+.gsum-ul li,.gsum-ol li{margin:5px 0;line-height:1.75;font-size:14px;color:#ded8ea}
+.gsum-key{background:rgba(226,190,110,.07);border:1px solid rgba(226,190,110,.25);border-radius:12px;padding:10px 12px}
+.gsum-key .gsum-h{color:#E2BE6E}
+.gsum-pg{color:#9b93ad;font-size:12px;white-space:nowrap}
+.gsum-foot{margin-top:10px;color:#8f87a3;font-size:12px;text-align:center}
