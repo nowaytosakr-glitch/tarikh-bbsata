@@ -1612,7 +1612,7 @@
     try {
       var s = JSON.parse(localStorage.getItem(QKEY) || 'null');
       if (!s || s.g !== grade || s.t !== type || String(s.x) !== String(idx)) return null;
-      if (!s.a || s.a.length !== qs.length) return null;
+      if (!s.a || !s.a.length || s.a.length > qs.length) return null;
       if (typeof s.i !== 'number' || s.i < 0 || s.i >= qs.length) return null;
       return s;
     } catch (e) { return null; }
