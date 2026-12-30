@@ -526,3 +526,8 @@ details.q summary .qn{
 .gsum-key .gsum-h{color:#E2BE6E}
 .gsum-pg{color:#9b93ad;font-size:12px;white-space:nowrap}
 .gsum-foot{margin-top:10px;color:#8f87a3;font-size:12px;text-align:center}
+
+/* الخريطة الذهنية */
+.mm-wrap{margin:6px 0 18px;padding:10px 8px 6px;border-radius:16px;background:rgba(255,255,255,.02);border:1px solid rgba(123,92,214,.28)}
+.mm{display:block;width:100%;height:auto}
+.mm-foot{margin-top:6px;color:#8f87a3;font-size:12px;text-align:center}

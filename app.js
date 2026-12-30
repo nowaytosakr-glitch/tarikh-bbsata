@@ -921,6 +921,64 @@
       '</div>';
   }
 
+  /* خريطة ذهنية لدرس أولى ثانوي — بتترسم من نفس بيانات الملخص (نص الكتاب) */
+  function mmWrap(text, max) {
+    var words = String(text).split(/\s+/), lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var t = cur ? cur + ' ' + words[i] : words[i];
+      if (t.length > max && cur) { lines.push(cur); cur = words[i]; }
+      else cur = t;
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, 3);
+  }
+  function g1MindmapHtml(grade, idx) {
+    if (grade !== 'g1') return '';
+    var S = (window.G1_SUMMARY || {})[String(idx)];
+    if (!S || !(S.sections || []).length) return '';
+    var W = 360, secH = 34, itH = 30, itGap = 6;
+    var y = 74, blocks = [];
+    (S.sections || []).forEach(function (sec) {
+      var items = sec.items || [];
+      var h = secH + items.length * (itH + itGap) + 10;
+      blocks.push({ sec: sec, y: y, h: h });
+      y += h;
+    });
+    var H = y + 12;
+    var SPINE = 348, SECL = 44, SECR = 340, ITL = 68, ITR = 316;
+    var out = '<svg class="mm" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="خريطة ذهنية: ' + esc(S.title || '') + '">';
+    out += '<defs><linearGradient id="mmg' + idx + '" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#E2BE6E"/><stop offset="1" stop-color="#B98B2E"/></linearGradient></defs>';
+    /* خط السلسلة */
+    var lastY = blocks.length ? blocks[blocks.length - 1].y + 16 : 56;
+    out += '<path d="M' + SPINE + ' 56 L' + SPINE + ' ' + lastY + '" stroke="#7B5CD6" stroke-width="2" fill="none" opacity=".5"/>';
+    /* الجذر */
+    out += '<rect x="16" y="10" width="' + (W - 32) + '" height="46" rx="12" fill="url(#mmg' + idx + ')"/>' +
+      '<text x="' + (W / 2) + '" y="38" text-anchor="middle" font-size="14" font-weight="700" fill="#2A1A05">' +
+      esc(mmWrap(S.title || '', 34)[0] || '') + '</text>';
+    blocks.forEach(function (b) {
+      var sy = b.y + 16;
+      out += '<path d="M' + SPINE + ' ' + sy + ' L' + SECR + ' ' + sy + '" stroke="#7B5CD6" stroke-width="2" fill="none" opacity=".6"/>';
+      out += '<rect x="' + SECL + '" y="' + b.y + '" width="' + (SECR - SECL) + '" height="' + secH + '" rx="10" fill="rgba(123,92,214,.2)" stroke="#7B5CD6" stroke-width="1.2"/>' +
+        '<text x="' + ((SECL + SECR) / 2) + '" y="' + (b.y + 22) + '" text-anchor="middle" font-size="13.5" font-weight="700" fill="#EFE7FF">' +
+        esc((b.sec.t || '').slice(0, 38)) + '</text>';
+      var iy = b.y + secH + 6, prevY = b.y + secH;
+      (b.sec.items || []).forEach(function (it) {
+        var cy = iy + itH / 2;
+        out += '<path d="M' + (SECL + 14) + ' ' + prevY + ' V' + cy + ' H' + (ITR + 2) + '" stroke="#E2BE6E" stroke-width="1.3" fill="none" opacity=".55"/>';
+        out += '<rect x="' + ITL + '" y="' + iy + '" width="' + (ITR - ITL) + '" height="' + itH + '" rx="8" fill="rgba(255,255,255,.05)" stroke="rgba(226,190,110,.4)" stroke-width="1"/>';
+        var lines = mmWrap(it, 27);
+        var ty = iy + (lines.length > 1 ? 13 : 19);
+        lines.forEach(function (ln, li) {
+          out += '<text x="' + ((ITL + ITR) / 2) + '" y="' + (ty + li * 12) + '" text-anchor="middle" font-size="11" fill="#DED8EA">' + esc(ln) + '</text>';
+        });
+        prevY = cy; iy += itH + itGap;
+      });
+    });
+    out += '</svg>';
+    return '<div class="mm-wrap">' + out + '<div class="mm-foot">الخريطة مبنية على أقسام الدرس ونقاطه من الكتاب.</div></div>';
+  }
+
   function viewLesson(grade, idx) {
     setActiveTab('notes');
     idx = parseInt(idx, 10);
@@ -1075,6 +1133,9 @@
             '</figure>';
           }).join('') + '</div>'
         : (g1SummaryHtml(grade, idx) || '<div class="card soon-card">صفحات شرح الدرس هتتنزل هنا أول ما تيجي — كل درس في مكانه.</div>')) +
+      (g1SummaryHtml(grade, idx)
+        ? '<div class="section-head"><h2>الخريطة الذهنية</h2><span class="link">من الكتاب</span></div>' + g1MindmapHtml(grade, idx)
+        : '') +
       (lessonVideo || unitVideo
         ? '<div class="section-head"><h2>فيديوهات الشرح</h2><span class="link">' + ((lessonVideo && unitVideo) ? 'فيديوهين' : 'فيديو') + '</span></div>' +
           (lessonVideo
