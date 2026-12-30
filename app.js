@@ -365,7 +365,7 @@
       hasQ: (mcq + essay) > 0,
       exam: (l.mcq || []).some(function (q) { return q.correct != null; }),
       memo: false,
-      video: false
+      video: !!(((window.LESSON_VIDEOS || {})[grade] || {})[String(idx)])
     };
   }
 
@@ -374,7 +374,7 @@
       '<span class="pchip wait">مذكرة ⏳</span>' +
       '<span class="pchip ' + (p.hasQ ? 'ok' : 'wait') + '">أسئلة ' + (p.hasQ ? '✓' : '⏳') + '</span>' +
       '<span class="pchip ' + (p.exam ? 'ok' : 'wait') + '">امتحان ' + (p.exam ? '✓' : '⏳') + '</span>' +
-      '<span class="pchip wait">فيديو ⏳</span>' +
+      (p.video ? '<span class="pchip ok">فيديو ✓</span>' : '') +
       '</div>';
   }
 
@@ -1102,9 +1102,7 @@
         ? '<div class="part ok">' + partIcon('video') +
             '<b>فيديوهات الشرح</b><small>' + esc(unitVideo.title || 'فيديو تلخيص الوحدة') + '</small>' +
             '<span class="pchip ok">جاهز ✓</span></div>'
-        : '<div class="part wait">' + partIcon('video') +
-            '<b>فيديوهات الشرح</b><small>مستنية لينك فيديو الدرس (يوتيوب / تليجرام) أو ملف الفيديو</small>' +
-            '<span class="pchip wait">⏳</span></div>')) +
+        : '')) +
       (sumEntry
         ? '<a class="part cta" href="#/summary/' + esc(grade) + '/' + esc(String(sumEntry.unit)) + '">' + partIcon('q') +
             '<b>تلخيص الوحدة</b><small>' + esc(sumEntry.title) + ' — الخرايط الذهنية والتواريخ والمفاهيم</small>' +
