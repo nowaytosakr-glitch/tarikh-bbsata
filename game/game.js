@@ -41,13 +41,27 @@
     return out;
   }
 
+  function lockOpts(ms) {
+    if (!root) return;
+    var btns = root.querySelectorAll('.gm-opt');
+    Array.prototype.forEach.call(btns, function (b) { b.disabled = true; b.classList.add('gm-wait'); });
+    clearTimeout(window.__gmUnlock);
+    window.__gmUnlock = setTimeout(function () {
+      if (!root) return;
+      if (G && G.picked != null) return;
+      var bs = root.querySelectorAll('.gm-opt:not(.gone)');
+      Array.prototype.forEach.call(bs, function (b) { b.disabled = false; b.classList.remove('gm-wait'); });
+    }, ms);
+  }
   function narrator(line, file) {
     var cap = root.querySelector('#gmCap');
     if (cap) cap.textContent = line;
     var a = root.querySelector('#gmVo');
+    var dur = 2500;
     if (a && file) {
       a.pause();
       a.src = 'game/vo/' + file;
+      a.onloadedmetadata = function () { if (a.duration && isFinite(a.duration)) dur = Math.round(a.duration * 1000) + 250; };
       a.play().catch(function () {});
     }
   }
@@ -63,8 +77,8 @@
   function start(grade) {
     G = { qs: pickQuestions(), i: 0, picked: null, score: 0, used: { half: false, audience: false, ask: false }, done: false, grade: grade || 'g2', half: [] };
     startMusic();
-    narrator('السؤال الأول... يلا بينا!', 'q1.mp3');
     render();
+    narrator('السؤال الأول... يلا بينا!', 'q1.mp3');
   }
 
   function render() {
@@ -109,6 +123,7 @@
 
   function renderEnd() {
     var title = TITLES.slice().reverse().filter(function (x) { return G.score >= x.min; })[0].t;
+    var head = G.score >= 4 ? 'مبروك يا بطل!' : (G.score === 3 ? 'كويس، لسه فيه أحسن' : 'محاولة كويسة، جرّب تاني');
     try {
       var pts = parseInt(localStorage.getItem('ta3lom:game:points') || '0', 10) || 0;
       localStorage.setItem('ta3lom:game:points', String(pts + G.score * 100));
@@ -120,7 +135,7 @@
           '<path d="M32 14l4 8 9 1-6.5 6 1.6 9L32 34l-8.1 4 1.6-9L19 23l9-1z" fill="#E2BE6E"/>' +
           '<path d="M24 41l-6 17 14-7 14 7-6-17" fill="none" stroke="#7B5CD6" stroke-width="3" stroke-linejoin="round"/>' +
           '</svg></div>' +
-        '<h2>مبروك يا بطل!</h2>' +
+        '<h2>' + esc(head) + '</h2>' +
         '<p class="gm-title">لقبك: <b>' + esc(title) + '</b></p>' +
         '<p class="gm-pts">' + G.score + ' من ' + G.qs.length + ' صح</p>' +
         '<button class="gm-next" data-gm="again">العب تاني</button>' +
@@ -144,6 +159,15 @@
     root = null;
     document.body.classList.remove('gm-open');
   }
+
+  /* أول لمسة على الشاشة: نشغّل الموسيقى (المتصفحات بتمنع الصوت قبل تفاعل) */
+  function unlockAudio() {
+    if (music) { music.play().catch(function () {}); }
+    var a = root && root.querySelector('#gmVo');
+    if (a && a.getAttribute('src') && a.paused) { a.play().catch(function () {}); }
+  }
+  document.addEventListener('touchstart', unlockAudio, { once: true });
+  document.addEventListener('click', unlockAudio, { once: true });
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-gm]');
@@ -178,10 +202,10 @@
     }
     if (act === 'audience' && q) {
       G.used.audience = true;
-      var base = [12, 12, 12, 12];
-      base[q.correct] = 55;
       var others = [0, 1, 2, 3].filter(function (x) { return x !== q.correct; });
-      base[others[0]] = 20; base[others[1]] = 10; base[others[2]] = 3;
+      var base = [0, 0, 0, 0];
+      base[q.correct] = 55;
+      base[others[0]] = 25; base[others[1]] = 15; base[others[2]] = 5;  /* المجموع ١٠٠ */
       var box = root.querySelector('#gmAud');
       if (box) box.innerHTML = '<b>الجمهور بيقول:</b>' + base.map(function (v, i) {
         return '<span><i style="width:' + v + '%"></i>' + 'أبجد'[i] + ' ' + v + '%</span>';

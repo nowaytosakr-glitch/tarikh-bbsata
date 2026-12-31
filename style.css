@@ -539,7 +539,7 @@ details.q summary .qn{
 
 /* ===== «تعال نلعب تاريخ» — نموذج جولة ===== */
 body.gm-open{overflow:hidden}
-.gm-root{position:fixed;inset:0;z-index:9999;overflow-y:auto;background:radial-gradient(120% 90% at 50% 0%,#2A1150 0%,#150A2A 55%,#0B0618 100%);color:#F3EDFF;padding:14px 12px 26px;font-family:inherit}
+.gm-root{position:fixed;inset:0;z-index:9999;overflow-y:auto;background:radial-gradient(120% 90% at 50% 0%,#2A1150 0%,#150A2A 55%,#0B0618 100%);color:#F3EDFF;padding:14px 12px 18px;font-family:inherit;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .gm-top{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
 .gm-x{background:rgba(255,255,255,.08);border:1px solid rgba(226,190,110,.35);color:#E2BE6E;border-radius:10px;width:34px;height:34px;font-size:16px}
 .gm-ladder{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
@@ -547,7 +547,7 @@ body.gm-open{overflow:hidden}
 .gm-ladder span.on{background:linear-gradient(180deg,#E2BE6E,#B98B2E);color:#2A1A05;border-color:#E2BE6E;font-weight:800}
 .gm-ladder span.past{color:#7f7793}
 .gm-score{font-size:12px;color:#E2BE6E;font-weight:700;white-space:nowrap}
-.gm-card{background:linear-gradient(180deg,rgba(123,92,214,.28),rgba(123,92,214,.12));border:1px solid rgba(226,190,110,.4);border-radius:18px;padding:16px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.gm-card{flex:1;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(180deg,rgba(123,92,214,.28),rgba(123,92,214,.12));border:1px solid rgba(226,190,110,.4);border-radius:18px;padding:18px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);margin-bottom:10px}
 .gm-qn{font-size:12px;color:#E2BE6E;margin-bottom:8px}
 .gm-q{font-size:17px;line-height:1.8;font-weight:700;margin-bottom:14px}
 .gm-opts{display:flex;flex-direction:column;gap:9px}
@@ -556,6 +556,7 @@ body.gm-open{overflow:hidden}
 .gm-opt.right{background:rgba(46,196,113,.22);border-color:#2EC471}
 .gm-opt.wrong{background:rgba(226,84,84,.2);border-color:#E25454}
 .gm-opt.gone{opacity:.25;text-decoration:line-through}
+.gm-opt.gm-wait{opacity:.55}
 .gm-help{display:flex;gap:8px;margin:12px 0 0}
 .gm-help button{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(226,190,110,.35);color:#EFE7FF;border-radius:12px;padding:10px 6px;font-size:12px;line-height:1.4}
 .gm-help button:disabled{opacity:.4}
@@ -565,7 +566,7 @@ body.gm-open{overflow:hidden}
 .gm-narr{display:flex;align-items:center;gap:10px;margin-top:14px;background:rgba(0,0,0,.35);border:1px solid rgba(226,190,110,.25);border-radius:14px;padding:10px 12px;font-size:14px}
 .gm-ava{font-size:18px}
 .gm-next{width:100%;margin-top:12px;background:linear-gradient(180deg,#E2BE6E,#B98B2E);color:#2A1A05;font-weight:800;border:0;border-radius:14px;padding:14px;font-size:16px}
-.gm-end{text-align:center;padding:40px 16px}
+.gm-end{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px 16px}
 .gm-medal{font-size:64px}
 .gm-end h2{margin:10px 0 6px}
 .gm-title{font-size:18px;color:#E2BE6E}

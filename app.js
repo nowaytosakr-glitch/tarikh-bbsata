@@ -704,8 +704,11 @@
     return '' +
       '<section class="hero">' +
         '<h1>أقوى منصة في التاريخ في الأسئلة المقالية</h1>' +
-        '<p class="hero-sub">أسئلة مقالية بنماذج إجابة من كتاب الوزارة.</p>' +
-        '<p class="hero-sub">فيديوهات حفظ وتصحيح فوري بعد كل سؤال.</p>' +
+        (state.grade === 'g1'
+          ? '<p class="hero-sub">ملخص سريع لكل درس، وأسئلة من كتاب الوزارة بتصحيح فوري.</p>' +
+            '<p class="hero-sub">امتحانات على كل درس وامتحانات شاملة.</p>'
+          : '<p class="hero-sub">أسئلة مقالية بنماذج إجابة من كتاب الوزارة.</p>' +
+            '<p class="hero-sub">فيديوهات حفظ وتصحيح فوري بعد كل سؤال.</p>') +
         '<div class="hero-actions">' +
           '<a class="btn" href="#/lesson/' + state.grade + '/0">ابدأ من أول درس</a>' +
           '<a class="btn btn-ghost" href="#/exams">الامتحانات</a>' +
@@ -1119,9 +1122,11 @@
         ? '<div class="part ok">' + partIcon('memo') +
             '<b>المذكرة والشرح</b><small>' + lpPages.length + ' صفحة شرح — تحت في قسم «الشرح»</small>' +
             '<span class="pchip ok">جاهزة ✓</span></div>'
+        : (grade === 'g1'
+        ? ''
         : '<div class="part wait">' + partIcon('memo') +
             '<b>المذكرة والشرح</b><small>مستنية ملف مذكرة الدرس (Word أو PDF) يتحوّل لصفحات جوه التطبيق</small>' +
-            '<span class="pchip wait">⏳</span></div>') +
+            '<span class="pchip wait">⏳</span></div>')) +
       '<div class="part ok">' + partIcon('q') +
         '<b>الأسئلة</b><small>' + p.mcq + ' اختيار من متعدد · ' + p.essay + ' مقالي — تحت في نفس الصفحة</small>' +
         '<span class="pchip ok">جاهزة ✓</span></div>' +
