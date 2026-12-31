@@ -531,3 +531,8 @@ details.q summary .qn{
 .mm-wrap{margin:6px 0 18px;padding:10px 8px 6px;border-radius:16px;background:rgba(255,255,255,.02);border:1px solid rgba(123,92,214,.28)}
 .mm{display:block;width:100%;height:auto}
 .mm-foot{margin-top:6px;color:#8f87a3;font-size:12px;text-align:center}
+
+/* شرح مختصر تحت كل عنصر في الملخص */
+.gsum-it{display:block;color:#F3EDFF;font-size:14px;margin-bottom:2px}
+.gsum-note{display:block;color:#c9c2d8;font-size:13px;line-height:1.7}
+.gsum-ul li{margin:10px 0}

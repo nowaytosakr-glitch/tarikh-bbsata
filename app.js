@@ -907,7 +907,14 @@
     var secs = (S.sections || []).map(function (sec) {
       return '<div class="gsum-sec">' +
         '<div class="gsum-h">' + esc(sec.t) + '</div>' +
-        '<ul class="gsum-ul">' + (sec.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>' +
+        '<ul class="gsum-ul">' + (sec.items || []).map(function (it) {
+          var t = (typeof it === 'string') ? it : (it.t || '');
+          var note = (typeof it === 'object' && it.note) ? it.note : '';
+          var pg = (typeof it === 'object' && it.p) ? it.p : '';
+          return '<li>' + (note
+            ? '<b class="gsum-it">' + esc(t) + '</b><span class="gsum-note">' + esc(note) + (pg ? ' <span class="gsum-pg">ص ' + esc(pg) + '</span>' : '') + '</span>'
+            : esc(t)) + '</li>';
+        }).join('') + '</ul>' +
         '</div>';
     }).join('');
     var top = (S.top || []).map(function (t) {
@@ -963,7 +970,8 @@
         '<text x="' + ((SECL + SECR) / 2) + '" y="' + (b.y + 22) + '" text-anchor="middle" font-size="13.5" font-weight="700" fill="#EFE7FF">' +
         esc((b.sec.t || '').slice(0, 38)) + '</text>';
       var iy = b.y + secH + 6, prevY = b.y + secH;
-      (b.sec.items || []).forEach(function (it) {
+      (b.sec.items || []).forEach(function (itRaw) {
+        var it = (typeof itRaw === 'string') ? itRaw : (itRaw.t || '');
         var cy = iy + itH / 2;
         out += '<path d="M' + (SECL + 14) + ' ' + prevY + ' V' + cy + ' H' + (ITR + 2) + '" stroke="#E2BE6E" stroke-width="1.3" fill="none" opacity=".55"/>';
         out += '<rect x="' + ITL + '" y="' + iy + '" width="' + (ITR - ITL) + '" height="' + itH + '" rx="8" fill="rgba(255,255,255,.05)" stroke="rgba(226,190,110,.4)" stroke-width="1"/>';
