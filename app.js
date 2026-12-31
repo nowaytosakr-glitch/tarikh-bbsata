@@ -374,14 +374,14 @@
       mcq: mcq, essay: essay,
       hasQ: (mcq + essay) > 0,
       exam: (l.mcq || []).some(function (q) { return q.correct != null; }),
-      memo: false,
+      memo: !!((((window.LESSON_PAGES || {})[grade] || {})[String(idx)] || {}).pages || []).length,
       video: !!(((window.LESSON_VIDEOS || {})[grade] || {})[String(idx)])
     };
   }
 
   function partChips(p) {
     return '<div class="pchips">' +
-      '<span class="pchip wait">مذكرة ⏳</span>' +
+      (p.memo ? '<span class="pchip ok">مذكرة ✓</span>' : '') +
       '<span class="pchip ' + (p.hasQ ? 'ok' : 'wait') + '">أسئلة ' + (p.hasQ ? '✓' : '⏳') + '</span>' +
       '<span class="pchip ' + (p.exam ? 'ok' : 'wait') + '">امتحان ' + (p.exam ? '✓' : '⏳') + '</span>' +
       (p.video ? '<span class="pchip ok">فيديو ✓</span>' : '') +
@@ -439,7 +439,7 @@
     if (!studentToken() && state.grade === 'g1' && g1Open()) {
       el.hidden = false;
       el.className = 'trial-bar';
-      el.innerHTML = '<span>' + g1FreeText() + '</span><b>كل الدروس والامتحانات مفتوحة</b>';
+      el.innerHTML = '<span>' + g1FreeText() + '</span><b>كل الدروس والملخصات والأسئلة والامتحانات مفتوحة</b>';
       return;
     }
     if (studentToken() || !TRIAL || !TRIAL.until) { el.hidden = true; el.innerHTML = ''; return; }
@@ -712,7 +712,7 @@
           (studentToken() ? '' : '<button class="btn btn-ghost" type="button" data-act="open-gate">عندك كود؟ ادخل</button>') +
         '</div>' +
         (studentToken() ? '' : (state.grade === 'g1' && g1Open()
-          ? '<div class="notice" style="margin-top:10px"><b>' + g1FreeText() + '.</b> كل الدروس والمذكرات والفيديوهات والامتحانات وبنك الأسئلة مفتوحين من غير كود.</div>'
+          ? '<div class="notice" style="margin-top:10px"><b>' + g1FreeText() + '.</b> كل الدروس والملخصات والأسئلة والامتحانات مفتوحة من غير كود.</div>'
           : (fwOn()
           ? '<div class="notice" style="margin-top:10px">الأسبوع المجاني شغال — كل الدروس والامتحانات مفتوحة من غير كود' + (fwUntilText() ? ' لحد ' + esc(fwUntilText()) : '') + '.</div>'
           : (trialActive()
