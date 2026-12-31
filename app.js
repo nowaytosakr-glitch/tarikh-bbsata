@@ -329,6 +329,14 @@
     for (var k in all) {
       if (all[k] && all[k].pages && all[k].pages.length) out.push(parseInt(k, 10));
     }
+    /* درس ليه ملخص سريع = جاهز للطالب حتى لو مفيش صفحات شرح مصوّرة */
+    var sm = window.G1_SUMMARY || {};
+    if (grade === 'g1') {
+      for (var k2 in sm) {
+        var n2 = parseInt(k2, 10);
+        if (!isNaN(n2) && out.indexOf(n2) < 0) out.push(n2);
+      }
+    }
     return out.sort(function (a, b) { return a - b; });
   }
   function visibleLessons(grade) {
@@ -490,10 +498,23 @@
       return !isBankLesson(l) && ready.indexOf(i) >= 0;
     });
   }
+  function lessonHasVideo(grade, li) {
+    return !!(((window.LESSON_VIDEOS || {})[grade] || {})[String(li)]);
+  }
+  /* خطوات الدرس للطالب: من غير خطوة الفيديو لو الدرس مالوش فيديو */
+  function stepsFor(grade, li) {
+    if (lessonHasVideo(grade, li)) return STEPS;
+    /* درس من غير فيديو: يبدأ بالملخص (المحتوى الأساسي) وبعده المقالي والحل */
+    return [STEPS[2], STEPS[1], STEPS[3]];
+  }
   function stepHref(grade, li, k) {
     if (k === 'video') return '#/lesson/' + grade + '/' + li;
     if (k === 'essay') return '#/essayexam/' + grade + '/' + li;
-    if (k === 'summary') return '#/summary/' + grade + '/' + (unitOfLessonIdx(grade, li) + 1);
+    if (k === 'summary') {
+      /* أولى ثانوي: الملخص جوه صفحة الدرس نفسها */
+      if (grade === 'g1') return '#/lesson/g1/' + li;
+      return '#/summary/' + grade + '/' + (unitOfLessonIdx(grade, li) + 1);
+    }
     return '#/quiz/' + grade + '/lesson/' + li;
   }
   function nextStep() {
@@ -501,9 +522,10 @@
     var ls = planLessons();
     for (var i = 0; i < ls.length; i++) {
       var gi = all.indexOf(ls[i]);
-      for (var s = 0; s < STEPS.length; s++) {
-        if (!jDone(state.grade, gi, STEPS[s].k)) {
-          return { li: gi, step: STEPS[s], title: ls[i].title || ls[i].label, href: stepHref(state.grade, gi, STEPS[s].k) };
+      var sts = stepsFor(state.grade, gi);
+      for (var s = 0; s < sts.length; s++) {
+        if (!jDone(state.grade, gi, sts[s].k)) {
+          return { li: gi, step: sts[s], title: ls[i].title || ls[i].label, href: stepHref(state.grade, gi, sts[s].k) };
         }
       }
     }
@@ -516,7 +538,7 @@
     var done = 0;
     ls.forEach(function (l) {
       var gi = all.indexOf(l);
-      STEPS.forEach(function (st) { if (jDone(state.grade, gi, st.k)) done++; });
+      stepsFor(state.grade, gi).forEach(function (st) { if (jDone(state.grade, gi, st.k)) done++; });
     });
     return Math.round(done * 100 / (ls.length * STEPS.length));
   }
@@ -537,7 +559,7 @@
     }
     var n = nextStep();
     if (!n) return '<div class="card"><b>خطتك</b><p class="meta">خلصت كل خطوات الصف ده.</p></div>';
-    var chips = STEPS.map(function (st) {
+    var chips = stepsFor(state.grade, n.li).map(function (st) {
       var on = jDone(state.grade, n.li, st.k);
       return '<span class="jstep' + (on ? ' on' : '') + '">' + (on ? '\u2713 ' : '') + esc(st.t) + '</span>';
     }).join('');
