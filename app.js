@@ -862,7 +862,7 @@
     setActiveTab('notes');
     var G = GRADES[state.grade];
     var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>الدروس</h1>' +
-      '<p class="meta">كل درس صفحة واحدة فيها مذكرته وأسئلته وامتحانه وفيديوهاته</p></div>' +
+      '<p class="meta">كل درس صفحة واحدة فيها ' + (state.grade === 'g1' ? 'ملخصه وأسئلته وامتحانه' : 'مذكرته وأسئلته وامتحانه وفيديوهاته') + '</p></div>' +
       '<p class="legend">✓ جاهز · ⏳ مستني منك</p>';
     var body = '';
     if (state.grade === 'g2') {
