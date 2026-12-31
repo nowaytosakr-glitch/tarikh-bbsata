@@ -1154,7 +1154,13 @@
         '<p class="meta">' + p.mcq + ' سؤال اختيار من متعدد · ' + p.essay + ' سؤال مقالي</p>' +
         (topics ? '<div class="chips">' + topics + '</div>' : '') +
       '</div>' +
-      '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">' + (sumEntry ? '5 حاجات' : '4 حاجات') + '</span></div>' +
+      '<div class="section-head"><h2>محتويات الدرس</h2><span class="link">' + (function () {
+        var c = 2; /* الأسئلة + الامتحان */
+        if (lpPages.length || (grade !== 'g1')) c++;
+        if (lessonVideo || unitVideo) c++;
+        if (sumEntry) c++;
+        return c + ' حاجات';
+      })() + '</span></div>' +
       parts +
       '<div class="section-head" id="sec-sharh"><h2>الشرح</h2><span class="link">' + (lpPages.length ? lpPages.length + ' صفحة' : (g1SummaryHtml(grade, idx) ? 'ملخص سريع' : 'لسه')) + '</span></div>' +
       (lpPages.length
