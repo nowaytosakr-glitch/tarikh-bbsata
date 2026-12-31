@@ -102,6 +102,8 @@
    * دلوقتي: الوحدة الأولى من تانية ثانوي (دروسها + فيديوهاتها + تلخيصها + امتحانات دروسها).
    */
   var FREE_UNITS = { g2: [0] };
+  /* الخرايط الذهنية وشرح العناصر — بيتفعّلوا بعد موافقة عمرو */
+  var G1_EXTRA = false;
   /* أولى ثانوي مفتوحة مجانًا لحد ٨ يناير ٢٠٢٧ آخر اليوم بتوقيت القاهرة */
   var G1_FREE_UNTIL = Date.parse('2027-01-09T00:00:00+02:00');
   function g1Open() { return Date.now() < G1_FREE_UNTIL; }
@@ -931,7 +933,7 @@
         '<div class="gsum-h">' + esc(sec.t) + '</div>' +
         '<ul class="gsum-ul">' + (sec.items || []).map(function (it) {
           var t = (typeof it === 'string') ? it : (it.t || '');
-          var note = (typeof it === 'object' && it.note) ? it.note : '';
+          var note = (G1_EXTRA && typeof it === 'object' && it.note) ? it.note : '';
           var pg = (typeof it === 'object' && it.p) ? it.p : '';
           return '<li>' + (note
             ? '<b class="gsum-it">' + esc(t) + '</b><span class="gsum-note">' + esc(note) + (pg ? ' <span class="gsum-pg">ص ' + esc(pg) + '</span>' : '') + '</span>'
@@ -1161,7 +1163,7 @@
             '</figure>';
           }).join('') + '</div>'
         : (g1SummaryHtml(grade, idx) || '<div class="card soon-card">صفحات شرح الدرس هتتنزل هنا أول ما تيجي — كل درس في مكانه.</div>')) +
-      (g1SummaryHtml(grade, idx)
+      (G1_EXTRA && g1SummaryHtml(grade, idx)
         ? '<div class="section-head"><h2>الخريطة الذهنية</h2><span class="link">من الكتاب</span></div>' + g1MindmapHtml(grade, idx)
         : '') +
       (lessonVideo || unitVideo
@@ -2413,6 +2415,11 @@
   var waTopBtn = document.getElementById('waTop');
   if (waTopBtn) waTopBtn.addEventListener('click', function () { waTeacher(); });
 
+  /* لينك مباشر لصف معيّن: ?g=g1 أو ?g=g2 */
+  (function () {
+    var m = (location.search || '').match(/[?&]g=(g1|g2)/);
+    if (m && m[1] !== state.grade) setGrade(m[1]);
+  })();
   setGrade(state.grade);
   render();
   fwLoad();
