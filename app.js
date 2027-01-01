@@ -2038,7 +2038,16 @@
     if (!quiz) return '';
     if (quiz.saved === 'ok') return '<div class="saved-note ok">النتيجة اتسجلت عند أ/ عمرو — <a href="#/myresults">شوف نتايجي</a></div>';
     if (quiz.saved === 'fail') return '<div class="saved-note bad">النتيجة متسجلتش على السيرفر (مشكلة شبكة). جرّب تحل تاني أو كلم أ/ عمرو.</div>';
-    if (quiz.saved === 'noauth') return '';
+    if (quiz.saved === 'noauth') {
+      var joinable = state.grade === 'g1';
+      return '<div class="saved-note bad" style="text-align:start">' +
+        '<b>سجّل اسمك ورقمك عشان نتيجتك تتحفظ عند أ/ عمرو صقر</b>' +
+        '<div class="tiny" style="margin-top:4px">الامتحان ده اتحل قبل التسجيل — بعد ما تسجل، حلّه تاني ويتحفظ.</div>' +
+        (joinable
+          ? '<button class="btn" style="width:100%;margin-top:8px" data-act="g1-join-open">سجّل اسمك ورقمك</button>'
+          : '<button class="btn" style="width:100%;margin-top:8px" data-act="request-code">اطلب كود</button>') +
+        '</div>';
+    }
     if (quiz.saved === 'saving') return '<div class="saved-note">بيسجل نتيجتك…</div>';
     return '';
   }
@@ -2433,7 +2442,7 @@
       if (iw) iw.parentNode.removeChild(iw);
       return;
     }
-    if (act === 'g1-join-open') { joinOpen = true; render(); return; }
+    if (act === 'g1-join-open') { joinOpen = true; if (location.hash !== '#/home') { location.hash = '#/home'; } render(); return; }
     if (act === 'g1-join-cancel') { joinOpen = false; render(); return; }
     if (act === 'g1-join-submit') { g1JoinSubmit(); return; }
     if (act === 'open-gate') {
