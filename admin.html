@@ -80,6 +80,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       <button data-tab="results">النتايج</button>
       <button data-tab="requests">طلبات الأكواد</button>
       <button data-tab="payments">المدفوعات</button>
+      <button data-tab="attempts">محاولات الطلبة</button>
     </div>
 
     <section id="tab-students">
@@ -154,6 +155,22 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
         <div id="payRows"><div class="hint">مفيش تحويلات لسه.</div></div>
         <p class="hint">«اتأكد واصدر الكود» بيفعّل الباقة على رقم الموبايل ده. لو الطالب مسجل بالفعل، الباقة بتتفتح على حسابه على طول من غير كود جديد.</p>
       </div>
+
+    <section id="tab-attempts" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">محاولات الطلبة</b>
+          <div style="display:flex;gap:6px">
+            <button class="ghost mini" id="refreshAttempts">تحديث</button>
+            <button class="ghost mini" id="exportAttempts">تصدير CSV</button>
+          </div>
+        </div>
+        <div id="attStats" class="hint">بيحمّل…</div>
+        <div id="attByExam"></div>
+        <div id="attByName"></div>
+        <div id="attRows"></div>
+      </div>
+    </section>
     </section>
   </div>
 </main>
@@ -179,7 +196,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   function isTest(name){ return /^فحص المنصة/.test(String(name||'')); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
   function pct(a,b){ return b? Math.round(a/b*100) : 0; }
-  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); }
+  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); loadAttempts(); }
 
   /* ---------- الطلبة ---------- */
   function load(){
@@ -307,17 +324,77 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     }).catch(function(){ box.innerHTML='<div class="hint off">مش قادر أوصل للسيرفر.</div>'; });
   }
 
+
+  /* ---------- محاولات الطلبة ---------- */
+  var ATTEMPTS=[];
+  function durTxt(sec){ if(!sec) return '—'; var m=Math.floor(sec/60), s=sec%60; return m? (m+' د '+(s?s+' ث':'')) : (s+' ث'); }
+  function loadAttempts(){
+    var box=document.getElementById('attRows'), st=document.getElementById('attStats');
+    box.innerHTML='<div class="hint">بيحمّل…</div>'; st.textContent='بيحمّل…';
+    document.getElementById('attByExam').innerHTML=''; document.getElementById('attByName').innerHTML='';
+    call('attempts').then(function(d){
+      if(!d.ok){ st.textContent='المفتاح مش صح.'; box.innerHTML=''; return; }
+      ATTEMPTS=d.attempts||[];
+      if(!ATTEMPTS.length){ st.textContent='مفيش محاولات لسه.'; box.innerHTML=''; return; }
+      var names={}, exams={}, tot=0;
+      ATTEMPTS.forEach(function(a){
+        tot += a.total? (a.score/a.total):0;
+        var n=(a.name||'').trim(); names[n]=names[n]||{n:0,sum:0,best:0};
+        names[n].n++; names[n].sum += a.total? a.score/a.total:0;
+        names[n].best=Math.max(names[n].best, a.total? Math.round(a.score/a.total*100):0);
+        var t=(a.title||'').trim(); exams[t]=exams[t]||{n:0,sum:0};
+        exams[t].n++; exams[t].sum += a.total? a.score/a.total:0;
+      });
+      var avg=Math.round(tot/ATTEMPTS.length*100);
+      st.innerHTML='<b>'+ATTEMPTS.length+'</b> محاولة · <b>'+Object.keys(names).length+'</b> اسم · متوسط <b>'+avg+'%</b>';
+      function table(obj, head){
+        var rows=Object.keys(obj).map(function(k){var v=obj[k]; return {k:k,n:v.n,p:Math.round(v.sum/v.n*100),b:v.best};});
+        rows.sort(function(x,y){return y.n-x.n;});
+        return '<table><thead><tr><th>'+head+'</th><th>عدد</th><th>متوسط</th>'+(head==='الاسم'?'<th>أفضل</th>':'')+'</tr></thead><tbody>'+
+          rows.map(function(r){return '<tr><td>'+esc(r.k||'—')+'</td><td>'+r.n+'</td><td>'+r.p+'%</td>'+(head==='الاسم'?'<td>'+r.b+'%</td>':'')+'</tr>';}).join('')+
+          '</tbody></table>';
+      }
+      document.getElementById('attByExam').innerHTML='<div class="adm-sub" style="margin:10px 0 6px">تجميع بالامتحان</div>'+table(exams,'الامتحان');
+      document.getElementById('attByName').innerHTML='<div class="adm-sub" style="margin:14px 0 6px">تجميع بالاسم</div>'+table(names,'الاسم');
+      box.innerHTML='<div class="adm-sub" style="margin:14px 0 6px">كل المحاولات</div>'+ATTEMPTS.map(function(a){
+        var p=a.total? Math.round(a.score/a.total*100):0;
+        return '<div data-key="'+esc(a.key||'')+'" style="border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;margin-bottom:8px">'+
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:14px">'+esc(a.name)+'</b><span class="pill '+(p>=60?'ok':'wait')+'">'+a.score+'/'+a.total+' · '+p+'%</span></div>'+
+          '<div class="hint" style="margin-top:4px">'+esc(a.title||'')+'</div>'+
+          '<div class="hint">'+fmt(a.ts)+' · المدة '+durTxt(a.dur)+(a.phone?' · <code>'+esc(a.phone)+'</code>':'')+'</div>'+
+          '<div style="margin-top:6px"><button class="danger mini" data-act="attdel" data-key="'+esc(a.key||'')+'">حذف</button></div>'+
+          '</div>';
+      }).join('');
+    }).catch(function(){ st.textContent='مش قادر أوصل للسيرفر.'; });
+  }
+  function exportAttempts(){
+    if(!ATTEMPTS.length){ alert('مفيش محاولات.'); return; }
+    var head=['الاسم','الموبايل','الصف','الامتحان','الدرجة','من','صح','غلط','المدة (ث)','التاريخ'];
+    var lines=[head.join(',')];
+    ATTEMPTS.forEach(function(a){
+      var d=new Date(a.ts);
+      var row=[a.name,a.phone||'',a.grade==='g1'?'أولى ثانوي':'تانية ثانوي',a.title||'',a.score,a.total,a.correct,a.wrong,a.dur||0,
+        d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})];
+      lines.push(row.map(function(v){ var t=String(v==null?'':v); return '"'+t.replace(/"/g,'""')+'"'; }).join(','));
+    });
+    var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+    var url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download='محاولات-الطلبة-'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  }
+
   /* ---------- أحداث ---------- */
   document.querySelector('.tabs').addEventListener('click', function(e){
     var b=e.target.closest('button[data-tab]'); if(!b) return;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    ['students','results','requests','payments'].forEach(function(t){
+    ['students','results','requests','payments','attempts'].forEach(function(t){
       document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab);
     });
     if(b.dataset.tab==='results') loadResults();
     if(b.dataset.tab==='requests') loadRequests();
     if(b.dataset.tab==='payments') loadPayments();
+    if(b.dataset.tab==='attempts') loadAttempts();
   });
 
   document.getElementById('doSetup').addEventListener('click', function(){
@@ -361,6 +438,8 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   document.getElementById('refreshResults').addEventListener('click', loadResults);
   document.getElementById('refreshRequests').addEventListener('click', loadRequests);
   document.getElementById('refreshPayments').addEventListener('click', loadPayments);
+  document.getElementById('refreshAttempts').addEventListener('click', loadAttempts);
+  document.getElementById('exportAttempts').addEventListener('click', exportAttempts);
   document.getElementById('addBtn').addEventListener('click', function(){
     var name=(document.getElementById('stName').value||'').trim();
     if(!name){ alert('اكتب اسم الطالب'); return; }
@@ -398,6 +477,14 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(act==='delres'){
       if(!confirm('تحذف المحاولة دي خالص؟')) return;
       call('result/delete',{id:id}).then(function(){ loadResults(); });
+    }
+  });
+  document.getElementById('attRows').addEventListener('click', function(e){
+    var b=e.target.closest('button[data-act]'); if(!b) return;
+    if(b.getAttribute('data-act')==='attdel'){
+      var k=b.getAttribute('data-key');
+      if(!k || !confirm('تحذف المحاولة دي؟')) return;
+      call('attempts/delete',{key:k}).then(function(){ loadAttempts(); });
     }
   });
   document.getElementById('payRows').addEventListener('click', function(e){

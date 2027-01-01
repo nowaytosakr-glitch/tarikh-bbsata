@@ -1917,7 +1917,7 @@
   function quizSave() {
     try {
       if (!quiz || quiz.done) { localStorage.removeItem(QKEY); return; }
-      localStorage.setItem(QKEY, JSON.stringify({ g: quiz.grade, t: quiz.type, x: quiz.idx, i: quiz.i, a: quiz.answers }));
+      localStorage.setItem(QKEY, JSON.stringify({ g: quiz.grade, t: quiz.type, x: quiz.idx, i: quiz.i, a: quiz.answers, s: quiz.startedAt || 0 }));
     } catch (e) {}
   }
   function quizRestore(grade, type, idx, qs) {
@@ -1929,6 +1929,48 @@
       return s;
     } catch (e) { return null; }
   }
+  /* ---------- اسم الطالب قبل أي امتحان (مفيش حساب ومفيش كود) ---------- */
+  function player() {
+    try { return JSON.parse(localStorage.getItem('ta3lom:player:v1') || 'null'); } catch (e) { return null; }
+  }
+  function playerSave(nm, ph) {
+    try { localStorage.setItem('ta3lom:player:v1', JSON.stringify({ name: nm, phone: ph || '', at: Date.now() })); } catch (e) {}
+  }
+  function playerName() {
+    var p = player();
+    if (p && p.name) return p.name;
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem('ta3lom:student:v1') || 'null'); } catch (e) {}
+    if (s && s.name) { playerSave(s.name, s.phone || ''); return s.name; }
+    return '';
+  }
+  function viewNameGate(p) {
+    var nm = (player() && player().name) || '';
+    var back = p[1] && p[2] ? '#/quiz/' + p[1] + '/' + p[2] + (p[3] ? '/' + p[3] : '') : '#/exams';
+    return '<button class="back" data-act="back">' + backIcon() + ' رجوع</button>' +
+      '<div class="page-head"><p class="eyebrow">قبل ما تبدأ</p><h1>اكتب اسمك</h1>' +
+      '<p class="meta">اسمك بيتحفظ مع نتيجتك عند أ/ عمرو صقر. مفيش حساب ومفيش كود.</p></div>' +
+      '<div class="card">' +
+        '<label class="gate-label" for="plName">اسمك</label>' +
+        '<input id="plName" class="gate-input" type="text" autocomplete="name" placeholder="الاسم بالكامل" value="' + esc(nm) + '">' +
+        '<label class="gate-label" for="plPhone" style="margin-top:10px">رقم موبايلك (اختياري)</label>' +
+        '<input id="plPhone" class="gate-input" type="tel" inputmode="numeric" autocomplete="tel" placeholder="01xxxxxxxxx">' +
+        '<button class="btn" style="width:100%;margin-top:12px" data-act="player-save" data-go="' + esc(back) + '">ابدأ الامتحان</button>' +
+        '<div class="gate-msg" id="plMsg"></div>' +
+      '</div>' + footer();
+  }
+  function playerSaveSubmit(btn) {
+    var n = (document.getElementById('plName') || {}).value || '';
+    var ph = (document.getElementById('plPhone') || {}).value || '';
+    var msg = document.getElementById('plMsg');
+    n = n.trim(); ph = ph.replace(/[^0-9]/g, '');
+    if (n.length < 3) { if (msg) msg.textContent = 'اكتب اسمك بالكامل.'; return; }
+    playerSave(n, ph);
+    var go = (btn && btn.getAttribute('data-go')) || '#/exams';
+    location.hash = go;
+    render();
+  }
+
   function startQuiz(grade, type, idx) {
     idx = parseInt(idx, 10);
     var src = grade === 'g1' ? (type === 'exam' ? g1Exams()[idx] : g1Lessons()[idx]) : (type === 'exam' ? g2Exams()[idx] : g2Lessons()[idx]);
@@ -1942,9 +1984,9 @@
     }).filter(function (q) { return q.correct != null; });
     if (!qs.length) return null;
     var title = (type === 'exam') ? src.title : (grade === 'g1' ? cleanLessonTitle(src.title) : (src.title || src.label));
-    var q0 = { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false };
+    var q0 = { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false, startedAt: Date.now() };
     var st = quizRestore(grade, type, idx, qs);
-    if (st) { q0.i = st.i; q0.answers = st.a; }
+    if (st) { q0.i = st.i; q0.answers = st.a; if (st.s) q0.startedAt = st.s; }
     return q0;
   }
 
@@ -1986,11 +2028,33 @@
 
   function saveQuizResult() {
     if (!quiz || quiz.saved === 'saving' || quiz.saved === 'ok') return;
-    var tok = studentToken();
-    if (!tok) { quiz.saved = 'noauth'; return; }
     var chosen = quiz.questions.map(function (q, i) { var a = quiz.answers[i]; return a == null ? -1 : a; });
     var correct = quiz.answers.filter(function (a, i) { return a === quiz.questions[i].correct; }).length;
     quiz.saved = 'saving';
+
+    /* المحاولة بتتحفظ على السيرفر باسم الطالب، من غير حساب ولا كود.
+       لو الطالب مسجل أو معاه توكن، بنكمل بالطريقة القديمة كمان. */
+    if (!quiz.attemptSaved) {
+      quiz.attemptSaved = true;
+      var pl = player() || {};
+      apiPost('/attempt/save', {
+        name: playerName() || (pl.name || ''),
+        phone: pl.phone || '',
+        grade: quiz.grade, kind: quiz.type, idx: quiz.idx, title: quiz.title,
+        score: correct, total: quiz.questions.length,
+        startedAt: quiz.startedAt || 0, endedAt: Date.now()
+      }).then(function (d) {
+        if (quiz.saved !== 'ok') quiz.saved = (d && d.ok) ? 'anon' : 'fail';
+        if (d && d.ok) quiz.attemptId = d.id;
+        if (quiz.done) render();
+      }).catch(function () {
+        if (quiz.saved !== 'ok') quiz.saved = 'fail';
+        if (quiz.done) render();
+      });
+    }
+
+    var tok = studentToken();
+    if (!tok) return;
 
     // ١) الطريقة القديمة (السيرفر الحالي) — زي ما هي بالحرف
     function legacy() {
@@ -2038,6 +2102,15 @@
     if (!quiz) return '';
     if (quiz.saved === 'ok') return '<div class="saved-note ok">النتيجة اتسجلت عند أ/ عمرو — <a href="#/myresults">شوف نتايجي</a></div>';
     if (quiz.saved === 'fail') return '<div class="saved-note bad">النتيجة متسجلتش على السيرفر (مشكلة شبكة). جرّب تحل تاني أو كلم أ/ عمرو.</div>';
+    if (quiz.saved === 'anon') {
+      var joinable2 = state.grade === 'g1';
+      return '<div class="saved-note ok"><b>نتيجتك اتحفظت عند أ/ عمرو</b>' +
+        (joinable2 && !studentToken()
+          ? '<div class="tiny" style="margin-top:6px">عايز تتابع تقدمك وتجيب نتايجك في أي وقت؟ سجّل رقمك وده اختياري.</div>' +
+            '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="g1-join-open">سجّل رقمك (اختياري)</button>'
+          : '') +
+        '</div>';
+    }
     if (quiz.saved === 'noauth') {
       var joinable = state.grade === 'g1';
       return '<div class="saved-note bad" style="text-align:start">' +
@@ -2348,10 +2421,14 @@
     if (view === 'lesson' && p[1]) {
       html = viewLesson(p[1], p[2]);
     } else if (view === 'quiz' && p[1]) {
-      if (!quiz || quiz.grade !== p[1] || quiz.type !== p[2] || String(quiz.idx) !== String(p[3])) {
-        quiz = startQuiz(p[1], p[2], p[3]);
+      if (!playerName()) {
+        html = viewNameGate(p);
+      } else {
+        if (!quiz || quiz.grade !== p[1] || quiz.type !== p[2] || String(quiz.idx) !== String(p[3])) {
+          quiz = startQuiz(p[1], p[2], p[3]);
+        }
+        html = viewQuiz();
       }
-      html = viewQuiz();
     } else if (view === 'notes') {
       html = viewLessons();
     } else if (view === 'essayexam' && p[1]) {
@@ -2442,6 +2519,7 @@
       if (iw) iw.parentNode.removeChild(iw);
       return;
     }
+    if (act === 'player-save') { playerSaveSubmit(btn); return; }
     if (act === 'g1-join-open') { joinOpen = true; if (location.hash !== '#/home') { location.hash = '#/home'; } render(); return; }
     if (act === 'g1-join-cancel') { joinOpen = false; render(); return; }
     if (act === 'g1-join-submit') { g1JoinSubmit(); return; }

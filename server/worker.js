@@ -707,6 +707,37 @@ async function handle(req, env) {
     }, 200, H);
   }
 
+  /* ---------------- محاولات الطلبة (بدون حساب) ----------------
+     الطالب بيكتب اسمه قبل الامتحان، وكل محاولة بتتحفظ هنا على السيرفر
+     عشان تفضل حتى لو قفل المتصفح، وتظهر لأ/ عمرو في شاشة المحاولات. */
+  if (url.pathname === '/attempt/save') {
+    const ipA = req.headers.get('CF-Connecting-IP') || 'na';
+    const bA = 'rl:att:' + ipA + ':' + Math.floor(Date.now() / 600000);
+    const nA = parseInt((await kv(env).get(bA)) || '0', 10);
+    if (nA >= 60) return json({ ok: false, error: 'too_many' }, 429, H);
+    await kv(env).put(bA, String(nA + 1), { expirationTtl: 900 });
+    const nmA = clip(body.name, 60).trim();
+    if (nmA.length < 2) return json({ ok: false, error: 'name' }, 400, H);
+    const tsA = Date.now();
+    const idA = 'at_' + tsA.toString(36) + Math.random().toString(36).slice(2, 6);
+    const recA = {
+      id: idA, name: nmA, phone: digitsOnly(body.phone).slice(0, 15),
+      grade: clip(body.grade, 8), kind: clip(body.kind, 12), idx: parseInt(body.idx, 10) || 0,
+      title: clip(body.title, 140),
+      score: Math.max(0, parseInt(body.score, 10) || 0),
+      total: Math.max(0, parseInt(body.total, 10) || 0),
+      startedAt: parseInt(body.startedAt, 10) || 0,
+      endedAt: parseInt(body.endedAt, 10) || tsA,
+      ts: tsA
+    };
+    recA.correct = recA.score;
+    recA.wrong = Math.max(0, recA.total - recA.score);
+    recA.dur = recA.startedAt ? Math.max(0, Math.round((recA.endedAt - recA.startedAt) / 1000)) : 0;
+    const keyA = 'at:' + String(tsA).padStart(13, '0') + '-' + idA;
+    await kv(env).put(keyA, JSON.stringify(recA));
+    return json({ ok: true, id: idA }, 200, H);
+  }
+
   /* ---------------- الإدارة ---------------- */
   if (url.pathname === '/admin/setup') {
     const existing = await kv(env).get('cfg:adminkey');
@@ -1104,6 +1135,28 @@ async function handle(req, env) {
       await kv(env).put('y:' + idP5, JSON.stringify(y5));
       await audit(env, { t: y5.rejectedAt, action: 'pay_reject', payId: idP5, tracking: y5.tracking, student: y5.name, via: via });
       return json({ ok: true, payment: y5 }, 200, H);
+    }
+    if (action === 'attempts') {
+      const outA = [];
+      let curA;
+      do {
+        const rrA = await kv(env).list({ prefix: 'at:', cursor: curA });
+        for (const kA of rrA.keys) {
+          const rawA = await kv(env).get(kA.name);
+          if (!rawA) continue;
+          try { const aA = JSON.parse(rawA); aA.key = kA.name; outA.push(aA); } catch (e) {}
+        }
+        curA = rrA.list_complete ? null : rrA.cursor;
+      } while (curA);
+      outA.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return json({ ok: true, attempts: outA.slice(0, 2000), count: outA.length }, 200, H);
+    }
+    if (action === 'attempts/delete') {
+      const keyA2 = String(body.key || '').trim();
+      if (!keyA2 || keyA2.indexOf('at:') !== 0) return json({ ok: false, error: 'args' }, 400, H);
+      await kv(env).delete(keyA2);
+      await audit(env, { t: Date.now(), action: 'attempt_delete', key: keyA2, via: via });
+      return json({ ok: true }, 200, H);
     }
     if (action === 'audit') {
       const out = [];
