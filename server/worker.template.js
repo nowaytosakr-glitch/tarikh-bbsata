@@ -1189,6 +1189,17 @@ async function handle(req, env) {
       outV.sort((a, b) => (b.ts || 0) - (a.ts || 0));
       return json({ ok: true, visits: outV.slice(0, 5000), count: outV.length }, 200, H);
     }
+    if (action === 'visits/purge') {
+      if (String(body.confirm || '') !== 'yes') return json({ ok: false, error: 'confirm' }, 400, H);
+      let curP2, nP2 = 0;
+      do {
+        const rrP2 = await kv(env).list({ prefix: 'vs:', cursor: curP2 });
+        for (const kP2 of rrP2.keys) { await kv(env).delete(kP2.name); nP2++; }
+        curP2 = rrP2.list_complete ? null : rrP2.cursor;
+      } while (curP2);
+      await audit(env, { t: Date.now(), action: 'visits_purge', count: nP2, via: via });
+      return json({ ok: true, deleted: nP2 }, 200, H);
+    }
     if (action === 'attempts') {
       const outA = [];
       let curA;

@@ -771,6 +771,7 @@
       '</section>' +
       resumeCard() +
       planCard() +
+      summariesBanner() +
       g1JoinCard() +
       absenceCard() +
       checkinCard() +
@@ -919,12 +920,21 @@
       '<button class="btn ghost" data-act="back">رجوع للملخصات</button>';
   }
 
+  /* بانر التلخيص لأولى ثانوي — بدل تاب «تلخيص» اللي اتقفل لحد ما الملخصات تتكتب */
+  function summariesBanner() {
+    if (state.grade !== 'g1') return '';
+    if ((summariesData() || []).length) return '';
+    return '<div class="card" style="border:2px solid var(--gold);background:linear-gradient(135deg,rgba(201,162,39,.22),rgba(201,162,39,.06));text-align:center;margin-top:12px">' +
+      '<div style="font-size:22px;font-weight:900;line-height:1.5">انتظروا أقوى مراجعة تاريخ يوم الجمعة والسبت القادم</div></div>';
+  }
+
   function viewLessons() {
     setActiveTab('notes');
     var G = GRADES[state.grade];
     var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>الدروس</h1>' +
       '<p class="meta">كل درس صفحة واحدة فيها ' + (state.grade === 'g1' ? 'ملخصه وأسئلته وامتحانه' : 'مذكرته وأسئلته وامتحانه وفيديوهاته') + '</p></div>' +
-      '<p class="legend">✓ جاهز · ⏳ مستني منك</p>';
+      '<p class="legend">✓ جاهز · ⏳ مستني منك</p>' +
+      summariesBanner();
     var body = '';
     if (state.grade === 'g2') {
       body = g2Units().map(function (u, ui) {
@@ -1072,6 +1082,30 @@
     return '<div class="mm-wrap">' + out + '<div class="mm-foot">الخريطة مبنية على أقسام الدرس ونقاطه من الكتاب.</div></div>';
   }
 
+  /* ---------- تدريب الدرس: السؤال لوحده، وبعد الاختيار يظهر التعليل ---------- */
+  function practiceMap() {
+    try { return JSON.parse(localStorage.getItem('ta3lom:practice:v1') || '{}'); } catch (e) { return {}; }
+  }
+  function practiceGet(grade, idx, qi) {
+    var m = practiceMap();
+    var g = m[grade + ':' + idx];
+    return (g && g[qi] != null) ? g[qi] : null;
+  }
+  function practiceSet(grade, idx, qi, oi) {
+    var m = practiceMap();
+    var k = grade + ':' + idx;
+    if (!m[k]) m[k] = {};
+    m[k][qi] = oi;
+    try { localStorage.setItem('ta3lom:practice:v1', JSON.stringify(m)); } catch (e) {}
+  }
+  function practiceFeedback(grade, idx, qi, q, chosen) {
+    var ok = chosen === q.correct;
+    var ex = explainForQ(grade, 'lesson', idx, q);
+    return '<div class="practice-fb ' + (ok ? 'ok' : 'bad') + '">' +
+        (ok ? 'إجابة صح' : 'إجابة غلط — الصح: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct])) + '</div>' +
+      (ex ? explainHtml(ex, q) : '<div class="explain"><div class="ex-head">التعليل</div><div class="ex-line ex-muted">التعليل مش جاهز للسؤال ده لسه.</div></div>');
+  }
+
   function viewLesson(grade, idx) {
     setActiveTab('notes');
     idx = parseInt(idx, 10);
@@ -1083,18 +1117,27 @@
     var title = grade === 'g1' ? cleanLessonTitle(lesson.title) : (lesson.title || lesson.label);
     var eyebrow = grade === 'g1' ? G.name : (lesson.label || G.name);
 
-    var qBlock = function (q, i) {
+    /* صفحة الدرس = أسئلة بس. مفيش إجابة صح معلّمة ولا شرح جنب السؤال.
+       التصحيح والإجابة بيظهروا في الامتحان التفاعلي بعد التسليم بس. */
+    /* السؤال لوحده: الطالب يختار، وبعدها يظهر التعليل — صح أو غلط. */
+    var qBlock = function (q, i, num) {
+      var chosen = practiceGet(grade, idx, i);
       var opts = q.options.map(function (o, oi) {
-        var cls = (q.correct === oi) ? ' class="ok"' : '';
-        return '<li' + cls + '>' + LETTERS[oi] + ') ' + esc(o) + '</li>';
+        var cls = 'practice-opt';
+        if (chosen != null) {
+          if (oi === q.correct) cls += ' ok';
+          else if (oi === chosen) cls += ' bad';
+          else cls += ' dim';
+        }
+        return '<li><button type="button" class="' + cls + '" data-act="practice-answer" data-qi="' + i + '" data-oi="' + oi + '"' +
+          (chosen != null ? ' disabled' : '') + '>' + LETTERS[oi] + ') ' + esc(o) + '</button></li>';
       }).join('');
-      return '<details class="q"><summary><span class="qn">' + (i + 1) + '</span><span>' + esc(q.text) + '</span></summary>' +
-        (q.img ? '<img class="qimg" src="' + esc(q.img) + '" alt="صورة السؤال" loading="lazy">' : '') + '<ul class="opts">' + opts + '</ul>' +
-        (q.correct != null
-          ? '<div class="qsrc">الإجابة الصحيحة: ' + LETTERS[q.correct] + ') ' + esc(q.options[q.correct]) +
-            (q.page ? ' · كتاب الوزارة ص.' + esc(q.page) : (q.source ? ' · ' + esc(q.source) : '')) + '</div>'
-          : '<div class="qsrc">الإجابة غير مضمنة في ملف البنك</div>') +
-        '</details>';
+      return '<div class="q practice-q" data-qi="' + i + '">' +
+        '<div class="q-head"><span class="qn">' + (num || (i + 1)) + '</span><span>' + esc(q.text) + '</span></div>' +
+        (q.img ? '<img class="qimg" src="' + esc(q.img) + '" alt="صورة السؤال" loading="lazy">' : '') +
+        '<ul class="opts opts-btn">' + opts + '</ul>' +
+        '<div class="q-fb">' + (chosen != null ? practiceFeedback(grade, idx, i, q, chosen) : '') + '</div>' +
+        '</div>';
     };
 
     var SECS = lesson.sections || [];
@@ -1113,19 +1156,23 @@
           ((s.items || []).length ? '<div class="sec-items">' + s.items.map(function (it) { return '<span class="sec-chip">' + esc(it) + '</span>'; }).join('') + '</div>' : '');
       }).join('') + '</div>' : '';
 
+    /* ترقيم متصل على مستوى الصف كله: الدرس الأول 1..15، التاني 16..30، وهكذا */
+    var allLessons = grade === 'g1' ? g1Lessons() : g2Lessons();
+    var qBase = 0;
+    for (var bi = 0; bi < idx && bi < allLessons.length; bi++) qBase += (allLessons[bi].mcq || []).length;
     var qHtml;
     if (hasSec && SECS.length) {
       var bySecHtml = SECS.map(function (s, si) {
         var idxs = [];
         lesson.mcq.forEach(function (q, i) { if (q.sec === si) idxs.push(i); });
         if (!idxs.length) return '';
-        return '<div class="sec-head">' + esc(s.t) + '</div>' + idxs.map(function (i) { return qBlock(lesson.mcq[i], i); }).join('');
+        return '<div class="sec-head">' + esc(s.t) + '</div>' + idxs.map(function (i) { return qBlock(lesson.mcq[i], i, qBase + i + 1); }).join('');
       }).join('');
       var restIdx = [];
       lesson.mcq.forEach(function (q, i) { if (q.sec == null) restIdx.push(i); });
-      qHtml = bySecHtml + (restIdx.length ? '<div class="sec-head">أسئلة عامة على الدرس</div>' + restIdx.map(function (i) { return qBlock(lesson.mcq[i], i); }).join('') : '');
+      qHtml = bySecHtml + (restIdx.length ? '<div class="sec-head">أسئلة عامة على الدرس</div>' + restIdx.map(function (i) { return qBlock(lesson.mcq[i], i, qBase + i + 1); }).join('') : '');
     } else {
-      qHtml = lesson.mcq.map(qBlock).join('');
+      qHtml = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); }).join('');
     }
 
     var ansSet = (window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null;
@@ -1415,12 +1462,15 @@
     if (state.grade === 'g1') {
       if (freeOn() || planUnit()) return head + lockCard() + footer();
       var g1ReadyB = readyLessons('g1');
+      var g1Base = 0;
       var rows = g1Lessons().map(function (l, i) {
+        var from = g1Base + 1, to = g1Base + (l.mcq || []).length;
+        g1Base = to;
         if (g1ReadyB.indexOf(i) < 0) return '';
         return '<a class="row" href="#/lesson/g1/' + i + '">' +
           '<div class="row-num">' + (i + 1) + '</div>' +
           '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(l.title)) + '</div>' +
-          '<div class="row-sub">' + l.mcq.length + ' اختيار (بالإجابة) · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
+          '<div class="row-sub">أسئلة ' + from + '–' + to + ' · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
       }).join('');
       var examRows = g1Exams().map(function (e, i) {
         return '<a class="row" href="#/quiz/g1/exam/' + i + '">' +
@@ -1439,10 +1489,12 @@
       }
       var rows = (u.lessons || []).map(function (l) {
         var idx = g2Lessons().indexOf(l);
+        var g2All = g2Lessons(), g2From = 1;
+        for (var gi = 0; gi < idx; gi++) g2From += (g2All[gi].mcq || []).length;
         return '<a class="row" href="#/lesson/g2/' + idx + '">' +
           '<div class="row-num">' + (idx + 1) + '</div>' +
           '<div class="row-main"><div class="row-title">' + esc(l.title || l.label) + '</div>' +
-          '<div class="row-sub">' + l.mcq.length + ' اختيار · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
+          '<div class="row-sub">أسئلة ' + g2From + '–' + (g2From + l.mcq.length - 1) + ' · ' + l.essay.length + ' مقالي</div></div>' + goIcon() + '</a>';
       }).join('');
       return '<div class="section-head"><h2>' + esc(u.name) + '</h2>' + (freeOn() ? freeBadge() : '') + '</div><div class="card card-tight">' + rows + '</div>';
     }).join('');
@@ -2065,11 +2117,14 @@
     return q0;
   }
 
-  function explainFor(q) {
-    if (!quiz) return null;
+  function explainForQ(grade, type, idx, q) {
     var E = window.APP_EXPLAIN || window.EXPLANATIONS || {};
     var k = (q.on != null ? q.on : q.n);
-    return E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (k || 0)] || E[quiz.grade + '|' + quiz.type + '|' + quiz.idx + '|' + (q.n || 0)] || null;
+    return E[grade + '|' + type + '|' + idx + '|' + (k || 0)] || E[grade + '|' + type + '|' + idx + '|' + (q.n || 0)] || null;
+  }
+  function explainFor(q) {
+    if (!quiz) return null;
+    return explainForQ(quiz.grade, quiz.type, quiz.idx, q);
   }
 
   function explainHtml(ex, q) {
@@ -2593,6 +2648,28 @@
     if (act === 'invite-close') {
       var iw = document.getElementById('inviteWrap');
       if (iw) iw.parentNode.removeChild(iw);
+      return;
+    }
+    if (act === 'practice-answer') {
+      var qi = parseInt(btn.getAttribute('data-qi'), 10);
+      var oi = parseInt(btn.getAttribute('data-oi'), 10);
+      var box = btn.closest('.practice-q');
+      var lessonIdx = parseInt((location.hash.split('/')[3] || '0'), 10);
+      var lg = (location.hash.split('/')[2] || state.grade);
+      var lesson = lg === 'g1' ? g1Lessons()[lessonIdx] : g2Lessons()[lessonIdx];
+      var qq = lesson && lesson.mcq ? lesson.mcq[qi] : null;
+      if (!qq || box == null) return;
+      practiceSet(lg, lessonIdx, qi, oi);
+      Array.prototype.forEach.call(box.querySelectorAll('.practice-opt'), function (b) {
+        var bo = parseInt(b.getAttribute('data-oi'), 10);
+        b.disabled = true;
+        b.classList.remove('ok', 'bad', 'dim');
+        if (bo === qq.correct) b.classList.add('ok');
+        else if (bo === oi) b.classList.add('bad');
+        else b.classList.add('dim');
+      });
+      var fb = box.querySelector('.q-fb');
+      if (fb) fb.innerHTML = practiceFeedback(lg, lessonIdx, qi, qq, oi);
       return;
     }
     if (act === 'player-save') { playerSaveSubmit(btn); return; }
