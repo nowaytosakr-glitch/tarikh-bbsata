@@ -29,7 +29,9 @@ function quizInPlan(rec, grade, type, idx) {
 }
 
 function cors(o) {
-  const ok = ALLOWED.includes(o);
+  /* نسمح كمان بنسخ المعاينة (preview) بتاعة نفس المشروع */
+  const isPreview = /^https:\/\/[a-z0-9-]+\.tarikh-bbsata\.pages\.dev$/.test(String(o || ''));
+  const ok = ALLOWED.includes(o) || isPreview;
   return {
     'Access-Control-Allow-Origin': ok ? o : ALLOWED[0],
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
@@ -491,6 +493,34 @@ async function handle(req, env) {
     const daysF = Math.max(1, Math.ceil((fs2.end - nowF) / 86400000) + 1);
     const tokenF = await makeToken(fname, env.SIGNING_KEY, daysF, { i: sidF, f: 1 });
     return json({ ok: true, name: fname, token: tokenF, until: fs2.end, units: fs2.units, exams: fs2.exams }, 200, H);
+  }
+
+  /* تسجيل خفيف لأولى ثانوي: اسم + رقم بس، من غير كود. بيرجّع توكن طالب عادي
+     عشان النتايج والتقدم يتخزنوا على حسابه زي أي طالب. */
+  if (url.pathname === '/g1/join') {
+    const gname = clip(String(body.name || '').trim(), 60);
+    const gphone = digitsOnly(body.phone);
+    if (gname.length < 3) return json({ ok: false, error: 'name' }, 400, H);
+    if (gphone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
+    const nowG = Date.now();
+    const pkG = phoneKey(gphone);
+    let sidG = await kv(env).get('p:' + pkG);
+    let fresh = false;
+    if (!sidG) {
+      fresh = true;
+      sidG = 'g' + nowG.toString(36) + Math.random().toString(36).slice(2, 8);
+      const recG = { id: sidG, name: gname, phone: gphone, grade: 'g1', plan: 'all', active: true, free: true, source: 'g1free', createdAt: nowG, lastLogin: nowG, logins: 1 };
+      await kv(env).put('s:' + sidG, JSON.stringify(recG));
+      await kv(env).put('p:' + pkG, sidG);
+    } else {
+      const oldG = JSON.parse((await kv(env).get('s:' + sidG)) || '{}');
+      if (oldG.active === false) return json({ ok: false, error: 'revoked' }, 403, H);
+      oldG.lastLogin = nowG; oldG.logins = (oldG.logins || 0) + 1;
+      if (!oldG.name && gname) oldG.name = gname;
+      await kv(env).put('s:' + sidG, JSON.stringify(oldG));
+    }
+    const tokenG = await makeToken(gname, env.SIGNING_KEY, STUDENT_DAYS, { i: sidG, pl: 'all', u: '', g: 'g1' });
+    return json({ ok: true, name: gname, token: tokenG, plan: 'all', fresh: fresh }, 200, H);
   }
 
   if (url.pathname === '/owner') {

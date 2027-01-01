@@ -572,3 +572,8 @@ body.gm-open{overflow:hidden}
 .gm-title{font-size:18px;color:#E2BE6E}
 .gm-pts{font-size:15px;color:#cfc8dc}
 .gm-x2{margin-top:10px;background:transparent;border:1px solid rgba(226,190,110,.4);color:#E2BE6E;border-radius:12px;padding:10px 18px}
+
+/* تسجيل خفيف + كمّل درسك */
+.join-card .join-note{font-size:12px;color:#8f87a3;line-height:1.7;margin:10px 0 0}
+.join-card .gate-label{display:block;font-size:13px;color:#cfc8dc;margin:8px 0 4px}
+.resume-row{border:1px solid rgba(226,190,110,.35);border-radius:14px}

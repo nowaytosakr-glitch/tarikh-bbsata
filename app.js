@@ -552,6 +552,53 @@
     el.hidden = false;
     el.innerHTML = '<span>الخطوة اللي بعدها</span><a href="' + n.href + '">' + esc(n.step.t) + ' — ' + esc(n.title) + '</a>';
   }
+  /* ---------- تسجيل خفيف لأولى ثانوي (اختياري): اسم + رقم ---------- */
+  var joinOpen = false;
+  function g1JoinCard() {
+    if (state.grade !== 'g1' || studentToken()) return '';
+    if (!joinOpen) {
+      return '<div class="card join-card"><b>احفظ نتايجك وتقدمك</b>' +
+        '<p class="meta">سجّل اسمك ورقمك، وكل امتحان تحله يتسجل عند أ/ عمرو وتقدر ترجع تكمّل من حيث ما وقفت.</p>' +
+        '<button class="btn" style="width:100%" type="button" data-act="g1-join-open">سجّل اسمك ورقمك</button>' +
+        '<p class="join-note">التسجيل اختياري — تقدر تذاكر من غير ما تسجل. بياناتك (الاسم والرقم) بتستخدم للمتابعة وحفظ النتايج بس، ومش بتظهر لحد تاني.</p></div>';
+    }
+    return '<div class="card join-card"><b>سجّل اسمك ورقمك</b>' +
+      '<label class="gate-label" for="g1Name">اسمك</label>' +
+      '<input id="g1Name" class="gate-input" type="text" autocomplete="name" placeholder="الاسم بالكامل">' +
+      '<label class="gate-label" for="g1Phone" style="margin-top:10px">رقم الموبايل</label>' +
+      '<input id="g1Phone" class="gate-input" type="tel" inputmode="numeric" autocomplete="tel" placeholder="01xxxxxxxxx">' +
+      '<button class="btn" style="width:100%;margin-top:10px" type="button" data-act="g1-join-submit">حفظ ومتابعة</button>' +
+      '<button class="btn btn-line" style="width:100%;margin-top:8px" type="button" data-act="g1-join-cancel">مش دلوقتي</button>' +
+      '<div class="gate-msg" id="g1JoinMsg"></div>' +
+      '<p class="join-note">بنسأل اسمك ورقمك بس. البيانات بتستخدم لمتابعة تقدمك وحفظ نتايجك عند أ/ عمرو، ومش بتظهر لأي طالب تاني.</p></div>';
+  }
+  function g1JoinSubmit() {
+    var n = (document.getElementById('g1Name') || {}).value || '';
+    var ph = (document.getElementById('g1Phone') || {}).value || '';
+    var msg = document.getElementById('g1JoinMsg');
+    n = n.trim(); ph = ph.replace(/[^0-9]/g, '');
+    if (n.length < 3) { if (msg) msg.textContent = 'اكتب اسمك بالكامل.'; return; }
+    if (ph.length < 10) { if (msg) msg.textContent = 'اكتب رقم موبايل صح.'; return; }
+    if (msg) msg.textContent = 'بنحفظ...';
+    apiPost('/g1/join', { name: n, phone: ph }).then(function (d) {
+      if (!d || !d.ok) { if (msg) msg.textContent = 'مش عارفين نسجل دلوقتي — جرب تاني.'; return; }
+      try { localStorage.setItem('ta3lom:student:v1', JSON.stringify({ token: d.token, name: d.name, plan: 'all' })); } catch (e) {}
+      joinOpen = false;
+      render();
+    }).catch(function () { if (msg) msg.textContent = 'النت فصل — جرب تاني.'; });
+  }
+  /* «كمّل درسك» — آخر حاجة الطالب كان فيها */
+  function resumeCard() {
+    var last = null;
+    try { last = JSON.parse(localStorage.getItem('ta3lom:last') || 'null'); } catch (e) { last = null; }
+    if (!last || last.grade !== state.grade) return '';
+    var href = '#/quiz/' + last.grade + '/' + last.type + '/' + last.idx;
+    return '<a class="row resume-row" href="' + esc(href) + '"><div class="row-main">' +
+      '<div class="row-title">كمّل درسك</div>' +
+      '<div class="row-sub">' + esc(last.title || '') + (last.when ? ' · ' + esc(last.when) : '') + '</div></div>' +
+      '<span class="badge">افتح</span></a>';
+  }
+
   function planCard() {
     var ls = planLessons();
     if (!ls.length) {
@@ -722,7 +769,9 @@
             ? '<div class="notice" style="margin-top:10px"><b>المنصة معاك 7 أيام.</b> الوحدة الأولى مفتوحة بالكامل — فاضل ' + trialLeftText() + '.</div>'
             : '<div class="notice" style="margin-top:10px"><b>الـ7 أيام المجانية خلصت.</b> اشترك وافتح المنصة كلها — <a href="#/subscribe" style="text-decoration:underline">اشترك الآن</a> أو <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك</b>.</div>')))) +
       '</section>' +
+      resumeCard() +
       planCard() +
+      g1JoinCard() +
       absenceCard() +
       checkinCard() +
       lastHtml +
@@ -2259,6 +2308,9 @@
       if (iw) iw.parentNode.removeChild(iw);
       return;
     }
+    if (act === 'g1-join-open') { joinOpen = true; render(); return; }
+    if (act === 'g1-join-cancel') { joinOpen = false; render(); return; }
+    if (act === 'g1-join-submit') { g1JoinSubmit(); return; }
     if (act === 'open-gate') {
       if (window.TA3LOM_AUTH && window.TA3LOM_AUTH.open) window.TA3LOM_AUTH.open();
       return;
