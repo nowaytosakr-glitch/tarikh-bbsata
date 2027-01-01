@@ -79,6 +79,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       <button data-tab="students" class="on">الطلبة</button>
       <button data-tab="results">النتايج</button>
       <button data-tab="requests">طلبات الأكواد</button>
+      <button data-tab="payments">المدفوعات</button>
     </div>
 
     <section id="tab-students">
@@ -142,6 +143,17 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
         </div>
         <p class="hint">«اصدر كود» بيعمل للطالب كود ويفعّله على طول، ويظهر للطالب في «شوف حالة الطلب» برقم موبايله.</p>
       </div>
+
+    </section>
+    <section id="tab-payments" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">تحويلات الطلبة</b>
+          <button class="ghost mini" id="refreshPayments">تحديث</button>
+        </div>
+        <div id="payRows"><div class="hint">مفيش تحويلات لسه.</div></div>
+        <p class="hint">«اتأكد واصدر الكود» بيفعّل الباقة على رقم الموبايل ده. لو الطالب مسجل بالفعل، الباقة بتتفتح على حسابه على طول من غير كود جديد.</p>
+      </div>
     </section>
   </div>
 </main>
@@ -167,7 +179,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   function isTest(name){ return /^فحص المنصة/.test(String(name||'')); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
   function pct(a,b){ return b? Math.round(a/b*100) : 0; }
-  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); }
+  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); }
 
   /* ---------- الطلبة ---------- */
   function load(){
@@ -269,16 +281,43 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     }).catch(function(){ reqRows.innerHTML='<tr><td colspan="7" class="hint off">مش قادر أوصل للسيرفر.</td></tr>'; });
   }
 
+
+  /* ---------- المدفوعات ---------- */
+  var PAYMENTS=[];
+  function loadPayments(){
+    var box=document.getElementById('payRows');
+    box.innerHTML='<div class="hint">بيحمّل…</div>';
+    call('pay/list').then(function(d){
+      if(!d.ok){ box.innerHTML='<div class="hint off">المفتاح مش صح.</div>'; return; }
+      PAYMENTS=d.payments||[];
+      if(!PAYMENTS.length){ box.innerHTML='<div class="hint">مفيش تحويلات لسه.</div>'; return; }
+      box.innerHTML=PAYMENTS.map(function(y){
+        var pill=y.status==='approved'?'<span class="pill ok">اتأكد</span>':(y.status==='rejected'?'<span class="pill no">مرفوض</span>':'<span class="pill wait">مستني</span>');
+        var pkg=y.package==='unit'?('وحدة '+(y.unit||'')):'المقرر كامل';
+        var acts=(y.status==='pending')
+          ? '<div style="display:flex;gap:8px;margin-top:8px"><button class="ghost mini" style="flex:1" data-act="payapprove" data-id="'+esc(y.id)+'">اتأكد واصدر الكود</button><button class="danger mini" data-act="payreject" data-id="'+esc(y.id)+'">رفض</button></div>'
+          : (y.code? '<div style="margin-top:8px"><button class="ghost mini" data-act="copycode" data-code="'+esc(y.code)+'">نسخ الكود</button></div>' : '');
+        return '<div data-id="'+esc(y.id)+'" style="border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;margin-bottom:10px">'+
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:14px">'+esc(y.name)+'</b>'+pill+'</div>'+
+          '<div class="hint" style="margin-top:4px"><code>'+esc(y.phone)+'</code> · '+esc(pkg)+' · '+esc(String(y.price))+' جنيه</div>'+
+          '<div class="hint">'+(y.method==='vodafone'?'فودافون كاش':'إنستا باي')+' · رقم العملية <code>'+esc(y.operation)+'</code></div>'+
+          '<div class="hint">'+fmt(y.ts)+(y.code?' · الكود <code>'+esc(y.code)+'</code>':'')+'</div>'+
+          (y.note?'<div class="reqmsg">'+esc(y.note)+'</div>':'')+ acts +'</div>';
+      }).join('');
+    }).catch(function(){ box.innerHTML='<div class="hint off">مش قادر أوصل للسيرفر.</div>'; });
+  }
+
   /* ---------- أحداث ---------- */
   document.querySelector('.tabs').addEventListener('click', function(e){
     var b=e.target.closest('button[data-tab]'); if(!b) return;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    ['students','results','requests'].forEach(function(t){
+    ['students','results','requests','payments'].forEach(function(t){
       document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab);
     });
     if(b.dataset.tab==='results') loadResults();
     if(b.dataset.tab==='requests') loadRequests();
+    if(b.dataset.tab==='payments') loadPayments();
   });
 
   document.getElementById('doSetup').addEventListener('click', function(){
@@ -321,6 +360,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   document.getElementById('refresh').addEventListener('click', load);
   document.getElementById('refreshResults').addEventListener('click', loadResults);
   document.getElementById('refreshRequests').addEventListener('click', loadRequests);
+  document.getElementById('refreshPayments').addEventListener('click', loadPayments);
   document.getElementById('addBtn').addEventListener('click', function(){
     var name=(document.getElementById('stName').value||'').trim();
     if(!name){ alert('اكتب اسم الطالب'); return; }
@@ -358,6 +398,28 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(act==='delres'){
       if(!confirm('تحذف المحاولة دي خالص؟')) return;
       call('result/delete',{id:id}).then(function(){ loadResults(); });
+    }
+  });
+  document.getElementById('payRows').addEventListener('click', function(e){
+    var b=e.target.closest('button[data-act]'); if(!b) return;
+    var act=b.getAttribute('data-act');
+    if(act==='copycode'){ if(navigator.clipboard) navigator.clipboard.writeText(b.getAttribute('data-code')); return; }
+    var id=b.getAttribute('data-id');
+    if(act==='payapprove'){
+      if(!confirm('تأكدت إن التحويل وصل؟ هيتفعّل الكود على الرقم ده.')) return;
+      b.disabled=true; b.textContent='بيتأكد…';
+      call('pay/approve',{id:id}).then(function(d){
+        if(d && d.ok){
+          loadPayments(); load();
+          alert(d.payment.upgraded ? 'الباقة اتفعّلت على حساب الطالب المسجل: '+d.payment.name
+                                   : 'الكود: '+d.payment.code+'\nالطالب: '+d.payment.name);
+        } else { alert('حصلت مشكلة: '+((d&&d.error)||'')); loadPayments(); }
+      }).catch(function(){ b.disabled=false; b.textContent='اتأكد واصدر الكود'; alert('مش قادر أوصل للسيرفر.'); });
+      return;
+    }
+    if(act==='payreject'){
+      if(!confirm('ترفض التحويل ده؟')) return;
+      call('pay/reject',{id:id}).then(function(){ loadPayments(); });
     }
   });
   reqRows.addEventListener('click', function(e){

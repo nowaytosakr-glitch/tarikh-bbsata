@@ -1761,10 +1761,133 @@
         '<div class="kv"><span>فودافون كاش</span><b>01043601347</b>' +
           '<button class="btn btn-line btn-sm" data-act="copy" data-v="01043601347">انسخ</button></div>' +
       '</div>' +
-      '<div class="notice" style="text-align:center;font-size:14px"><b>بعد التحويل ابعت صورة التحويل على واتساب وهنبعتلك الكود</b></div>' +
-      '<a class="btn btn-purple" style="width:100%" href="' + WA_SUB + '" target="_blank" rel="noopener">اشترك — كلمني على واتساب</a>' +
+      '<div class="notice" style="text-align:center;font-size:14px"><b>بعد التحويل سجّل رقم العملية في صفحة الدفع، والكود بيطلع لوحده أول ما التحويل يتأكد.</b></div>' +
+      '<a class="btn btn-purple" style="width:100%" href="#/pay">حوّلت بالفعل — سجّل التحويل</a>' +
+      '<a class="btn btn-line" style="width:100%;margin-top:8px" href="' + WA_SUB + '" target="_blank" rel="noopener">محتاج مساعدة؟ كلمني على واتساب</a>' +
       '<div class="notice">لو معاك كود طالب جاهز، <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك من هنا</b>.</div>' +
       footer();
+  }
+
+  /* ---------------- صفحة الدفع: تحويل + تسجيل رقم العملية ----------------
+     الأرقام اللي كانت متحطة في صفحة الاشتراك من ٢٩ ديسمبر. لو اتغيرت،
+     بتتغير من مكان واحد هنا. */
+  var PAY_INSTAPAY = '01200964098';
+  var PAY_VODAFONE = '01043601347';
+  var payState = { pkg: 'all', method: 'instapay', unit: 'u1', out: '' };
+
+  function viewPay() {
+    setActiveTab('subscribe');
+    var g = state.grade;
+    var units = (g === 'g2') ? g2Units().map(function (u, i) { return { id: 'u' + (i + 1), name: u.name }; }) : [];
+    if (g !== 'g2') { payState.pkg = 'all'; }
+    var me = null;
+    try { me = JSON.parse(localStorage.getItem('ta3lom:student:v1') || 'null'); } catch (e) {}
+    var preName = me && me.name ? me.name : '';
+    var prePhone = me && me.phone ? me.phone : '';
+
+    var pkgHtml = '<div class="adm-sub" style="margin-bottom:8px">اختار الباقة</div>' +
+      '<div class="row" data-act="pay-pkg" data-pkg="all" style="cursor:pointer;border:2px solid ' + (payState.pkg === 'all' ? 'var(--purple)' : 'transparent') + '">' +
+        '<div class="row-main"><div class="row-title">المقرر كامل — الترم الأول والتاني</div>' +
+        '<div class="row-sub">كل الوحدات وكل الامتحانات والتلخيصات</div></div>' +
+        '<b style="color:var(--purple)">150 جنيه</b></div>';
+    if (units.length) {
+      pkgHtml += '<div class="row" data-act="pay-pkg" data-pkg="unit" style="cursor:pointer;border:2px solid ' + (payState.pkg === 'unit' ? 'var(--purple)' : 'transparent') + '">' +
+        '<div class="row-main"><div class="row-title">وحدة كاملة</div>' +
+        '<div class="row-sub">دروس وحدة واحدة + امتحاناتها + تلخيصها</div></div>' +
+        '<b style="color:var(--purple)">50 جنيه</b></div>';
+      if (payState.pkg === 'unit') {
+        pkgHtml += '<select class="adm-input" id="payUnit" style="margin-top:8px">' +
+          units.map(function (u) {
+            return '<option value="' + u.id + '"' + (payState.unit === u.id ? ' selected' : '') + '>' + esc(u.name) + '</option>';
+          }).join('') + '</select>';
+      }
+    }
+
+    var numHtml = '<div class="kv"><span>إنستا باي</span><b>' + PAY_INSTAPAY + '</b>' +
+        '<button class="btn btn-line btn-sm" data-act="copy" data-v="' + PAY_INSTAPAY + '">انسخ</button></div>' +
+      '<div class="kv"><span>فودافون كاش</span><b>' + PAY_VODAFONE + '</b>' +
+        '<button class="btn btn-line btn-sm" data-act="copy" data-v="' + PAY_VODAFONE + '">انسخ</button></div>';
+
+    return '<div class="page-head"><p class="eyebrow">الدفع</p><h1>حوّل وسجّل التحويل</h1>' +
+        '<p class="meta">حوّل المبلغ على إنستا باي أو فودافون كاش، وبعدها سجّل رقم العملية هنا. أول ما أتأكد من التحويل، الكود بيطلع على نفس رقم الموبايل اللي هتكتبه.</p></div>' +
+      '<div class="card">' + numHtml + '</div>' +
+      '<div class="card">' + pkgHtml + '</div>' +
+      '<div class="card">' +
+        '<div class="adm-sub" style="margin-bottom:8px">حوّلت إزاي؟</div>' +
+        '<div style="display:flex;gap:8px;margin-bottom:12px">' +
+          '<button class="btn ' + (payState.method === 'instapay' ? 'btn-purple' : 'btn-line') + '" style="flex:1" data-act="pay-method" data-m="instapay">إنستا باي</button>' +
+          '<button class="btn ' + (payState.method === 'vodafone' ? 'btn-purple' : 'btn-line') + '" style="flex:1" data-act="pay-method" data-m="vodafone">فودافون كاش</button>' +
+        '</div>' +
+        '<input class="adm-input" id="payName" placeholder="اسمك زي ما كتبته في التحويل" value="' + esc(preName) + '">' +
+        '<input class="adm-input" id="payPhone" placeholder="رقم الموبايل اللي هتستلم عليه الكود" inputmode="numeric" value="' + esc(prePhone) + '" style="margin-top:8px">' +
+        '<input class="adm-input" id="payOp" placeholder="رقم العملية أو رقم التحويل" inputmode="numeric" style="margin-top:8px">' +
+        '<div class="tiny" style="margin-top:6px">رقم العملية هو الرقم اللي بيظهرلك في رسالة التحويل. لو مش لاقيه، اكتب آخر ٤ أرقام من رقم المحفظة اللي حوّلت منها في خانة الملاحظات.</div>' +
+        '<input class="adm-input" id="payNote" placeholder="ملاحظة (اختياري): الرقم اللي حوّلت منه" style="margin-top:8px">' +
+        '<button class="btn btn-purple" style="width:100%;margin-top:12px" data-act="pay-submit">سجّل التحويل</button>' +
+        '<div id="payOut" style="margin-top:10px"></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="adm-sub" style="margin-bottom:8px">عندك تحويل مسجل؟ شوف حالته</div>' +
+        '<input class="adm-input" id="payTrk" placeholder="رقم الطلب (٦ أرقام)" inputmode="numeric">' +
+        '<button class="btn btn-line" style="width:100%;margin-top:8px" data-act="pay-status">شوف حالة الطلب</button>' +
+        '<div id="payStatusBox" style="margin-top:10px"></div>' +
+      '</div>' +
+      footer();
+  }
+
+  function paySubmit() {
+    var nm = (document.getElementById('payName') || {}).value || '';
+    var ph = (document.getElementById('payPhone') || {}).value || '';
+    var op = (document.getElementById('payOp') || {}).value || '';
+    var nt = (document.getElementById('payNote') || {}).value || '';
+    var un = document.getElementById('payUnit');
+    var out = document.getElementById('payOut');
+    if (!out) return;
+    nm = nm.trim(); ph = ph.replace(/[^0-9]/g, ''); op = op.replace(/[^0-9]/g, '');
+    if (nm.length < 3) { out.innerHTML = '<div class="notice off">اكتب اسمك.</div>'; return; }
+    if (ph.length < 10) { out.innerHTML = '<div class="notice off">اكتب رقم موبايل صح.</div>'; return; }
+    if (op.length < 4) { out.innerHTML = '<div class="notice off">اكتب رقم العملية.</div>'; return; }
+    out.innerHTML = '<div class="tiny">بيتبعت…</div>';
+    apiPost('/pay/create', {
+      name: nm, phone: ph, operation: op, note: nt,
+      method: payState.method, grade: state.grade,
+      package: payState.pkg, unit: un ? un.value : payState.unit
+    }).then(function (d) {
+      if (!d || !d.ok) {
+        out.innerHTML = '<div class="notice off">' +
+          (d && d.error === 'too_many' ? 'في محاولات كتير من الشبكة دي — استنى ١٠ دقايق وجرب تاني.'
+            : (d && d.error === 'operation' ? 'رقم العملية ناقص.' : 'مش قادر أسجّل التحويل — راجع البيانات وجرب تاني.')) +
+          '</div>';
+        return;
+      }
+      out.innerHTML = '<div class="notice" style="text-align:center"><b>التحويل اتسجل.</b><br>' +
+        'رقم طلبك: <b style="font-size:18px">' + esc(d.tracking) + '</b><br>' +
+        'المبلغ: <b>' + d.price + ' جنيه</b><br>' +
+        'احفظ الرقم ده. أول ما التحويل يتأكد، الكود بيظهر في «شوف حالة الطلب» تحت.</div>';
+    }).catch(function () { out.innerHTML = '<div class="notice off">مش قادر أوصل للسيرفر — جرب تاني.</div>'; });
+  }
+
+  function payCheck() {
+    var tr = (document.getElementById('payTrk') || {}).value || '';
+    var ph = (document.getElementById('payPhone') || {}).value || '';
+    var box = document.getElementById('payStatusBox');
+    if (!box) return;
+    tr = tr.replace(/[^0-9]/g, ''); ph = ph.replace(/[^0-9]/g, '');
+    if (tr.length < 4) { box.innerHTML = '<div class="notice off">اكتب رقم الطلب.</div>'; return; }
+    if (ph.length < 10) { box.innerHTML = '<div class="notice off">اكتب رقم الموبايل اللي سجلت بيه.</div>'; return; }
+    box.innerHTML = '<div class="tiny">بيدور…</div>';
+    apiPost('/pay/status', { tracking: tr, phone: ph }).then(function (d) {
+      if (!d || !d.ok) { box.innerHTML = '<div class="notice off">مفيش طلب بالرقم ده — راجع رقم الطلب والموبايل.</div>'; return; }
+      if (d.status === 'approved') {
+        box.innerHTML = '<div class="notice" style="text-align:center"><b>التحويل اتأكد.</b><br>' +
+          (d.upgraded ? 'حسابك اتفعّل على الباقة الجديدة — افتح التطبيق تاني من غير ما تعمل حاجة.'
+            : 'كودك: <b style="font-size:20px;letter-spacing:2px">' + esc(d.code || '') + '</b><br>ادخل بيه من «عندك كود؟» في الصفحة الرئيسية.') + '</div>';
+      } else if (d.status === 'rejected') {
+        box.innerHTML = '<div class="notice off">التحويل اترفض. كلم أ/ عمرو على واتساب ' + PHONE + '.</div>';
+      } else {
+        box.innerHTML = '<div class="notice">الطلب لسه عند أ/ عمرو ومحدش أكده لسه. جرب تاني بعد شوية.</div>';
+      }
+    }).catch(function () { box.innerHTML = '<div class="notice off">مش قادر أوصل للسيرفر — جرب تاني.</div>'; });
   }
 
   function viewAbout() {
@@ -2241,6 +2364,8 @@
       html = viewAdmin(p);
     } else if (view === 'subscribe') {
       html = viewSubscribe();
+    } else if (view === 'pay') {
+      html = viewPay();
     } else if (view === 'about') {
       html = viewAbout();
     } else if (view === 'soon') {
@@ -2316,6 +2441,10 @@
       return;
     }
     if (act === 'gate-submit') { submitGate(); return; }
+    if (act === 'pay-pkg') { payState.pkg = btn.dataset.pkg; render(); return; }
+    if (act === 'pay-method') { payState.method = btn.dataset.m; render(); return; }
+    if (act === 'pay-submit') { paySubmit(); return; }
+    if (act === 'pay-status') { payCheck(); return; }
     if (act === 'request-code') { if (window.TA3LOM_AUTH && window.TA3LOM_AUTH.open) window.TA3LOM_AUTH.open('', 'request'); return; }
     if (act === 'ask-code') { try { localStorage.removeItem('ta3lom:free:v1'); localStorage.removeItem('ta3lom:student:v1'); } catch (e) {} location.reload(); return; }
     if (act === 'gate-lock') { try { localStorage.removeItem('ta3lom:unlocked'); } catch (e) {} render(); return; }

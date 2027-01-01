@@ -655,6 +655,58 @@ async function handle(req, env) {
     return json({ ok: true, status: rec.status, name: rec.name, code: rec.code || null, ts: rec.ts, tracking: rec.tracking }, 200, H);
   }
 
+  /* ---------------- الدفع والتحويل (عامة، محدودة المعدل) ----------------
+     الطالب بيحوّل على إنستا باي أو فودافون كاش، بيسجّل رقم العملية هنا،
+     وأ/ عمرو بيأكد التحويل من شاشة المدفوعات فالكود بيطلع لوحده. */
+  if (url.pathname === '/pay/create') {
+    const ipP = req.headers.get('CF-Connecting-IP') || 'na';
+    const bP = 'rl:pay:' + ipP + ':' + Math.floor(Date.now() / 600000);
+    const nP = parseInt((await kv(env).get(bP)) || '0', 10);
+    if (nP >= 6) return json({ ok: false, error: 'too_many' }, 429, H);
+    await kv(env).put(bP, String(nP + 1), { expirationTtl: 900 });
+    const pname = clip(body.name, 80).trim();
+    const pphone = digitsOnly(body.phone);
+    const pmethod = String(body.method || '').trim() === 'vodafone' ? 'vodafone' : 'instapay';
+    const pop = digitsOnly(body.operation).slice(0, 40);
+    const pgrade = clip(body.grade, 20).trim() || 'g2';
+    const pkg = String(body.package || '').trim() === 'unit' ? 'unit' : 'all';
+    const punit = clip(body.unit, 10).trim();
+    const pnote = clip(body.note, 200).trim();
+    if (pname.length < 3) return json({ ok: false, error: 'name' }, 400, H);
+    if (pphone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
+    if (pop.length < 4) return json({ ok: false, error: 'operation' }, 400, H);
+    const tsP = Date.now();
+    const idP = 'y_' + tsP.toString(36) + Math.random().toString(36).slice(2, 6);
+    const trkP = genTracking();
+    const recP = {
+      id: idP, tracking: trkP, name: pname, phone: pphone, grade: pgrade,
+      package: pkg, unit: pkg === 'unit' ? (/^u\d+$/.test(punit) ? punit : 'u1') : '',
+      price: pkg === 'unit' ? 50 : 150,
+      method: pmethod, operation: pop, note: pnote,
+      status: 'pending', ts: tsP
+    };
+    await kv(env).put('y:' + idP, JSON.stringify(recP));
+    await kv(env).put('yt:' + trkP, idP);
+    return json({ ok: true, id: idP, tracking: trkP, price: recP.price }, 200, H);
+  }
+
+  if (url.pathname === '/pay/status') {
+    let idP2 = String(body.id || '').trim();
+    const trkP2 = String(body.tracking || '').replace(/[^0-9]/g, '');
+    if (!idP2 && trkP2) idP2 = (await kv(env).get('yt:' + trkP2)) || '';
+    const phP = phoneKey(body.phone);
+    if (!idP2 || phP.length < 10) return json({ ok: false, error: 'args' }, 400, H);
+    const rawP = await kv(env).get('y:' + idP2);
+    if (!rawP) return json({ ok: false, error: 'notfound' }, 404, H);
+    const recP2 = JSON.parse(rawP);
+    if (phoneKey(recP2.phone) !== phP) return json({ ok: false, error: 'notfound' }, 404, H);
+    return json({
+      ok: true, status: recP2.status, name: recP2.name, price: recP2.price,
+      package: recP2.package, code: recP2.code || null, upgraded: !!recP2.upgraded,
+      tracking: recP2.tracking, ts: recP2.ts
+    }, 200, H);
+  }
+
   /* ---------------- الإدارة ---------------- */
   if (url.pathname === '/admin/setup') {
     const existing = await kv(env).get('cfg:adminkey');
@@ -957,6 +1009,101 @@ async function handle(req, env) {
       const r = await issueFor(env, id, via, body.plan, body.unit);
       if (!r.ok) return json(r, 404, H);
       return json({ ok: true, already: !!r.already, duplicate: !!r.duplicate, request: r.request }, 200, H);
+    }
+    if (action === 'pay/list') {
+      const outP = [];
+      let curP;
+      do {
+        const rrP = await kv(env).list({ prefix: 'y:', cursor: curP });
+        for (const kP of rrP.keys) {
+          const rawP3 = await kv(env).get(kP.name);
+          if (!rawP3) continue;
+          try {
+            const y3 = JSON.parse(rawP3);
+            outP.push({ id: y3.id, tracking: y3.tracking, name: y3.name, phone: y3.phone, grade: y3.grade,
+              package: y3.package, unit: y3.unit || '', price: y3.price, method: y3.method,
+              operation: y3.operation, note: y3.note || '', status: y3.status, ts: y3.ts,
+              code: y3.code || null, upgraded: !!y3.upgraded });
+          } catch (e) {}
+        }
+        curP = rrP.list_complete ? null : rrP.cursor;
+      } while (curP);
+      outP.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const pend = outP.filter(x => x.status === 'pending');
+      return json({ ok: true, payments: outP.slice(0, 200), pending: pend.length, count: outP.length }, 200, H);
+    }
+    if (action === 'pay/approve') {
+      const idP4 = String(body.id || '').trim();
+      const rawP4 = await kv(env).get('y:' + idP4);
+      if (!rawP4) return json({ ok: false, error: 'notfound' }, 404, H);
+      const y4 = JSON.parse(rawP4);
+      if (y4.status === 'approved' && y4.code) return json({ ok: true, already: true, payment: y4 }, 200, H);
+      const nowP4 = Date.now();
+      const pk4 = phoneKey(y4.phone);
+      const wantUnit = y4.package === 'unit';
+      let sid4 = pk4 ? ((await kv(env).get('p:' + pk4)) || '') : '';
+      let outCode = '';
+      if (sid4) {
+        const sraw4 = await kv(env).get('s:' + sid4);
+        if (sraw4) {
+          const s4 = JSON.parse(sraw4);
+          s4.active = true;
+          s4.paid = true;
+          s4.paymentId = idP4;
+          s4.paidAt = nowP4;
+          if (wantUnit) { if (s4.plan !== 'all') { s4.plan = 'unit'; s4.unit = y4.unit || 'u1'; } }
+          else { s4.plan = 'all'; delete s4.unit; }
+          if (s4.phone && !s4.grade) s4.grade = y4.grade;
+          await kv(env).put('s:' + sid4, JSON.stringify(s4));
+          outCode = s4.code || '';
+          y4.upgraded = true;
+          y4.studentId = sid4;
+        } else { sid4 = ''; }
+      }
+      if (!sid4) {
+        let code4 = genCode();
+        let g4 = 0;
+        while (await kv(env).get('c:' + (await sha(code4))) && g4++ < 5) code4 = genCode();
+        const sidNew = crypto.randomUUID();
+        const sNew = { id: sidNew, name: y4.name, code: code4, active: true, created: nowP4, logins: 0,
+          phone: y4.phone, grade: y4.grade, paid: true, paymentId: idP4, paidAt: nowP4 };
+        if (wantUnit) { sNew.plan = 'unit'; sNew.unit = y4.unit || 'u1'; } else { sNew.plan = 'all'; }
+        await kv(env).put('s:' + sidNew, JSON.stringify(sNew));
+        await kv(env).put('c:' + (await sha(code4)), sidNew);
+        if (pk4) await kv(env).put('p:' + pk4, sidNew);
+        outCode = code4;
+        y4.upgraded = false;
+        y4.studentId = sidNew;
+      }
+      y4.status = 'approved';
+      y4.code = outCode;
+      y4.approvedAt = nowP4;
+      y4.approvedBy = via;
+      await kv(env).put('y:' + idP4, JSON.stringify(y4));
+      await audit(env, { t: nowP4, action: 'pay_approve', payId: idP4, tracking: y4.tracking, student: y4.name, price: y4.price, upgraded: !!y4.upgraded, via: via });
+      return json({ ok: true, payment: y4 }, 200, H);
+    }
+    if (action === 'pay/delete') {
+      const idP6 = String(body.id || '').trim();
+      const rawP6 = await kv(env).get('y:' + idP6);
+      if (!rawP6) return json({ ok: false, error: 'notfound' }, 404, H);
+      const y6 = JSON.parse(rawP6);
+      if (y6.tracking) await kv(env).delete('yt:' + y6.tracking);
+      await kv(env).delete('y:' + idP6);
+      await audit(env, { t: Date.now(), action: 'pay_delete', payId: idP6, student: y6.name, via: via });
+      return json({ ok: true }, 200, H);
+    }
+    if (action === 'pay/reject') {
+      const idP5 = String(body.id || '').trim();
+      const rawP5 = await kv(env).get('y:' + idP5);
+      if (!rawP5) return json({ ok: false, error: 'notfound' }, 404, H);
+      const y5 = JSON.parse(rawP5);
+      y5.status = 'rejected';
+      y5.rejectedAt = Date.now();
+      y5.rejectedBy = via;
+      await kv(env).put('y:' + idP5, JSON.stringify(y5));
+      await audit(env, { t: y5.rejectedAt, action: 'pay_reject', payId: idP5, tracking: y5.tracking, student: y5.name, via: via });
+      return json({ ok: true, payment: y5 }, 200, H);
     }
     if (action === 'audit') {
       const out = [];
