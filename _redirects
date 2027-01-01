@@ -1,0 +1,2 @@
+/admin/* /admin 200
+/admin/:token /admin 200

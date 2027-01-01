@@ -790,7 +790,9 @@ async function handle(req, env) {
   if (url.pathname.indexOf('/admin/') === 0) {
     const auth = adminKeyFrom(req, body);
     const eff = (await kv(env).get('cfg:adminkey')) || env.ADMIN_KEY || '';
-    if (!eff || auth.key !== eff) return json({ ok: false, error: 'forbidden' }, 403, H);
+    const tokAdmin = (await kv(env).get('cfg:admintoken')) || '';
+    const keyOk = (eff && auth.key === eff) || (tokAdmin && auth.key === tokAdmin);
+    if (!keyOk) return json({ ok: false, error: 'forbidden' }, 403, H);
     const via = auth.via;
     const action = url.pathname.slice(7);
     if (action === 'list') {

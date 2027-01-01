@@ -644,6 +644,18 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     }
   });
 
+  /* مسار سرّي: /admin/<token> أو /admin#t=<token> بيدخل على طول من غير باسورد */
+  (function(){
+    var tok='';
+    var m=location.pathname.match(/\/admin\/([A-Za-z0-9]{20,64})\/?$/);
+    if(m) tok=m[1];
+    if(!tok){ var h=(location.hash||'').match(/[#&?]t=([A-Za-z0-9]{20,64})/); if(h) tok=h[1]; }
+    if(tok){
+      setKey(tok);
+      try{ history.replaceState(null,'','/admin'); }catch(e){}
+    }
+  })();
+
   apiFetch('/admin/status').then(function(r){return r.json();}).then(function(d){
     if(d && d.needsSetup){ setupCard.classList.remove('hidden'); }
     else if(getKey()){ afterKey(); }
