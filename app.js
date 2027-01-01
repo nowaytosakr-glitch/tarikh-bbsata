@@ -1980,6 +1980,24 @@
     render();
   }
 
+  /* ---------- تتبع زيارات خفيف: مفيش IP ومفيش اسم، معرّف عشوائي بس ---------- */
+  function visitId() {
+    try {
+      var v = localStorage.getItem('ta3lom:vid');
+      if (!v) { v = 'v' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('ta3lom:vid', v); }
+      return v;
+    } catch (e) { return ''; }
+  }
+  function visitKeyGet() { try { return sessionStorage.getItem('ta3lom:visitkey') || ''; } catch (e) { return ''; } }
+  function visitKeySet(k) { try { sessionStorage.setItem('ta3lom:visitkey', k); } catch (e) {} }
+  function visitLog(stage) {
+    var vid = visitId();
+    if (!vid) return;
+    apiPost('/visit/log', { vid: vid, grade: state.grade, stage: stage, key: visitKeyGet() })
+      .then(function (d) { if (d && d.ok && d.key) visitKeySet(d.key); })
+      .catch(function () {});
+  }
+
   function startQuiz(grade, type, idx) {
     idx = parseInt(idx, 10);
     var src = grade === 'g1' ? (type === 'exam' ? g1Exams()[idx] : g1Lessons()[idx]) : (type === 'exam' ? g2Exams()[idx] : g2Lessons()[idx]);
@@ -1994,6 +2012,7 @@
     if (!qs.length) return null;
     var title = (type === 'exam') ? src.title : (grade === 'g1' ? cleanLessonTitle(src.title) : (src.title || src.label));
     var q0 = { grade: grade, type: type, idx: idx, title: title, questions: qs, i: 0, answers: [], done: false, startedAt: Date.now() };
+    visitLog('exam');
     var st = quizRestore(grade, type, idx, qs);
     if (st) { q0.i = st.i; q0.answers = st.a; if (st.s) q0.startedAt = st.s; }
     return q0;
@@ -2054,7 +2073,7 @@
         startedAt: quiz.startedAt || 0, endedAt: Date.now()
       }).then(function (d) {
         if (quiz.saved !== 'ok') quiz.saved = (d && d.ok) ? 'anon' : 'fail';
-        if (d && d.ok) quiz.attemptId = d.id;
+        if (d && d.ok) { quiz.attemptId = d.id; visitLog('submit'); }
         if (quiz.done) render();
       }).catch(function () {
         if (quiz.saved !== 'ok') quiz.saved = 'fail';
@@ -2710,6 +2729,11 @@
     if (m && m[1] !== state.grade) setGrade(m[1]);
   })();
   setGrade(state.grade);
+  try {
+    visitLog('open');
+    window.addEventListener('ta3lom:opened', function () { visitLog('intro'); });
+    if (sessionStorage.getItem('ta3lom:opened:v1') === '1') visitLog('intro');
+  } catch (e) {}
   render();
   fwLoad();
   flagsSync();

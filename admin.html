@@ -81,6 +81,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       <button data-tab="requests">طلبات الأكواد</button>
       <button data-tab="payments">المدفوعات</button>
       <button data-tab="attempts">محاولات الطلبة</button>
+      <button data-tab="visits">الزيارات</button>
     </div>
 
     <section id="tab-students">
@@ -171,6 +172,17 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
         <div id="attByName"></div>
         <div id="attRows"></div>
       </div>
+
+    </section>
+    <section id="tab-visits" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">زيارات المنصة</b>
+          <button class="ghost mini" id="refreshVisits">تحديث</button>
+        </div>
+        <div id="visStats" class="hint">بيحمّل…</div>
+        <div id="visDays"></div>
+      </div>
     </section>
   </div>
 </main>
@@ -196,7 +208,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   function isTest(name){ return /^فحص المنصة/.test(String(name||'')); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
   function pct(a,b){ return b? Math.round(a/b*100) : 0; }
-  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); loadAttempts(); }
+  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); loadAttempts(); loadVisits(); }
 
   /* ---------- الطلبة ---------- */
   function load(){
@@ -383,18 +395,54 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
   }
 
+
+  /* ---------- الزيارات ---------- */
+  var VISITS=[];
+  function loadVisits(){
+    var st=document.getElementById('visStats'), days=document.getElementById('visDays');
+    st.textContent='بيحمّل…'; days.innerHTML='';
+    call('visits').then(function(d){
+      if(!d.ok){ st.textContent='المفتاح مش صح.'; return; }
+      VISITS=d.visits||[];
+      if(!VISITS.length){ st.textContent='مفيش زيارات مسجلة لسه.'; return; }
+      var todayKey = new Date().toLocaleDateString('en-CA');
+      var byDay={}, vids={}, subVids={}, introVids={};
+      VISITS.forEach(function(v){
+        var dk = v.day || new Date(v.ts).toLocaleDateString('en-CA');
+        byDay[dk]=byDay[dk]||{n:0,vid:{},sub:{}};
+        byDay[dk].n++; byDay[dk].vid[v.vid]=1;
+        if(v.done) byDay[dk].sub[v.vid]=1;
+        vids[v.vid]=1; if(v.done) subVids[v.vid]=1; if(v.intro) introVids[v.vid]=1;
+      });
+      var uniq=Object.keys(vids).length, subs=Object.keys(subVids).length;
+      var todayN = (byDay[todayKey]||{n:0}).n;
+      var todayUniq = Object.keys((byDay[todayKey]||{vid:{}}).vid||{}).length;
+      var conv = uniq? Math.round(subs/uniq*100):0;
+      st.innerHTML='<div style="line-height:2">'+
+        'زيارات النهاردة: <b>'+todayN+'</b> · زوار النهاردة: <b>'+todayUniq+'</b><br>'+
+        'إجمالي الزيارات: <b>'+VISITS.length+'</b> · زوار مختلفين: <b>'+uniq+'</b><br>'+
+        'عدّوا الشاشة الافتتاحية: <b>'+Object.keys(introVids).length+'</b> · سلّموا امتحان: <b>'+subs+'</b> · نسبة التحويل <b>'+conv+'%</b></div>';
+      var keys=Object.keys(byDay).sort().slice(-14).reverse();
+      days.innerHTML='<div class="adm-sub" style="margin:12px 0 6px">آخر ١٤ يوم</div>'+
+        '<table><thead><tr><th>اليوم</th><th>زيارات</th><th>زوار</th><th>سلّموا</th></tr></thead><tbody>'+
+        keys.map(function(k){var x=byDay[k];return '<tr><td>'+esc(k)+'</td><td>'+x.n+'</td><td>'+Object.keys(x.vid).length+'</td><td>'+Object.keys(x.sub).length+'</td></tr>';}).join('')+
+        '</tbody></table>';
+    }).catch(function(){ st.textContent='مش قادر أوصل للسيرفر.'; });
+  }
+
   /* ---------- أحداث ---------- */
   document.querySelector('.tabs').addEventListener('click', function(e){
     var b=e.target.closest('button[data-tab]'); if(!b) return;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    ['students','results','requests','payments','attempts'].forEach(function(t){
+    ['students','results','requests','payments','attempts','visits'].forEach(function(t){
       document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab);
     });
     if(b.dataset.tab==='results') loadResults();
     if(b.dataset.tab==='requests') loadRequests();
     if(b.dataset.tab==='payments') loadPayments();
     if(b.dataset.tab==='attempts') loadAttempts();
+    if(b.dataset.tab==='visits') loadVisits();
   });
 
   document.getElementById('doSetup').addEventListener('click', function(){
@@ -440,6 +488,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   document.getElementById('refreshPayments').addEventListener('click', loadPayments);
   document.getElementById('refreshAttempts').addEventListener('click', loadAttempts);
   document.getElementById('exportAttempts').addEventListener('click', exportAttempts);
+  document.getElementById('refreshVisits').addEventListener('click', loadVisits);
   document.getElementById('addBtn').addEventListener('click', function(){
     var name=(document.getElementById('stName').value||'').trim();
     if(!name){ alert('اكتب اسم الطالب'); return; }

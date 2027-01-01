@@ -6,7 +6,7 @@
 <title>تعلم التاريخ الوطني ببساطة</title>
 <meta name="description" content="تطبيق أ/ عمرو أحمد صقر للتاريخ الوطني: ملخصات، شرح، خرائط ذهنية، فيديوهات، وامتحانات إلكترونية.">
 <meta name="theme-color" content="#070C12">
-<link rel="manifest" href="manifest.json?v=254">
+<link rel="manifest" href="manifest.json?v=255">
 <link rel="icon" href="assets/icon-192.png" type="image/png">
 <link rel="preload" as="image" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=254">
-<link rel="stylesheet" href="theme-night.css?v=254">
+<link rel="stylesheet" href="style.css?v=255">
+<link rel="stylesheet" href="theme-night.css?v=255">
 
 <style>
 /* شاشة الافتتاحية + شريط المراجعة */
@@ -94,26 +94,26 @@
     </a>
   </nav>
 </div>
-<script src="auth.js?v=254"></script>
-<script src="config.js?v=254"></script>
-<script src="db-config.js?v=254"></script>
-<script src="db.js?v=254"></script>
-<script src="data.js?v=254"></script>
-<script src="explanations.js?v=254"></script>
-<script src="essays.js?v=254"></script>
-  <script src="essays_g1_exam.js?v=254"></script>
-<script src="essays_g2_exam.js?v=254"></script>
-<script src="essay_eval.js?v=254"></script>
-<script src="lessons/index.js?v=254"></script>
-<script src="summaries/index.js?v=254"></script>
-<script src="summaries/g1.js?v=254"></script>
-<script src="videos/index.js?v=254"></script>
-<script src="app.js?v=254"></script>
-<script src="game/game.js?v=254"></script>
-<script src="intro.js?v=254"></script>
+<script src="auth.js?v=255"></script>
+<script src="config.js?v=255"></script>
+<script src="db-config.js?v=255"></script>
+<script src="db.js?v=255"></script>
+<script src="data.js?v=255"></script>
+<script src="explanations.js?v=255"></script>
+<script src="essays.js?v=255"></script>
+  <script src="essays_g1_exam.js?v=255"></script>
+<script src="essays_g2_exam.js?v=255"></script>
+<script src="essay_eval.js?v=255"></script>
+<script src="lessons/index.js?v=255"></script>
+<script src="summaries/index.js?v=255"></script>
+<script src="summaries/g1.js?v=255"></script>
+<script src="videos/index.js?v=255"></script>
+<script src="app.js?v=255"></script>
+<script src="game/game.js?v=255"></script>
+<script src="intro.js?v=255"></script>
 
 <div class="open-gate" id="openGate" hidden>
-  <video id="openVid" src="assets/opening.mp4?v=254" poster="assets/opening-poster.jpg" playsinline preload="auto" controlslist="nodownload" disablepictureinpicture></video>
+  <video id="openVid" src="assets/opening.mp4?v=255" poster="assets/opening-poster.jpg" playsinline preload="auto" controlslist="nodownload" disablepictureinpicture></video>
   <button class="open-play" id="openPlay" type="button">شغّل</button>
   <div class="open-note" id="openNote">اتفرج على الفيديو للآخر — المنصة بتفتح لوحدها بعده</div>
   <button class="open-skip" id="openSkip" type="button" hidden>الفيديو مش شغال — اضغط للمتابعة</button>
@@ -148,6 +148,7 @@
     document.documentElement.style.overflow = '';
     document.body.style.overflow = '';
     startBanner();
+    try { window.dispatchEvent(new Event('ta3lom:opened')); } catch (e) {}
   }
 
   var seen = false;

@@ -738,6 +738,38 @@ async function handle(req, env) {
     return json({ ok: true, id: idA }, 200, H);
   }
 
+  /* ---------------- زيارات المنصة (بدون أي بيانات شخصية) ----------------
+     معرّف عشوائي في متصفح الزائر بس، ومفيش IP ولا اسم متخزّن. */
+  if (url.pathname === '/visit/log') {
+    const ipV = req.headers.get('CF-Connecting-IP') || 'na';
+    const bV = 'rl:vis:' + ipV + ':' + Math.floor(Date.now() / 600000);
+    const nV = parseInt((await kv(env).get(bV)) || '0', 10);
+    if (nV >= 40) return json({ ok: false, error: 'too_many' }, 429, H);
+    await kv(env).put(bV, String(nV + 1), { expirationTtl: 900 });
+    const vidV = String(clip(body.vid, 40)).replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!vidV) return json({ ok: false, error: 'vid' }, 400, H);
+    const stageV = String(body.stage || 'open');
+    const gradeV = String(body.grade || '') === 'g1' ? 'g1' : 'g2';
+    const tsV = Date.now();
+    let keyV = String(body.key || '').trim();
+    if (stageV === 'open' || !keyV) {
+      const idV = 'v_' + tsV.toString(36) + Math.random().toString(36).slice(2, 6);
+      keyV = 'vs:' + String(tsV).padStart(13, '0') + '-' + idV;
+      const recV = { id: idV, vid: vidV, grade: gradeV, intro: 0, exam: 0, done: 0, ts: tsV, day: cairoDay(tsV) };
+      await kv(env).put(keyV, JSON.stringify(recV));
+      return json({ ok: true, key: keyV }, 200, H);
+    }
+    const rawV = await kv(env).get(keyV);
+    if (!rawV) return json({ ok: false, error: 'notfound' }, 404, H);
+    let recV = null;
+    try { recV = JSON.parse(rawV); } catch (e) { return json({ ok: false, error: 'bad' }, 400, H); }
+    if (stageV === 'intro') recV.intro = 1;
+    if (stageV === 'exam') recV.exam = 1;
+    if (stageV === 'submit') { recV.exam = 1; recV.done = 1; }
+    await kv(env).put(keyV, JSON.stringify(recV));
+    return json({ ok: true }, 200, H);
+  }
+
   /* ---------------- الإدارة ---------------- */
   if (url.pathname === '/admin/setup') {
     const existing = await kv(env).get('cfg:adminkey');
@@ -1135,6 +1167,21 @@ async function handle(req, env) {
       await kv(env).put('y:' + idP5, JSON.stringify(y5));
       await audit(env, { t: y5.rejectedAt, action: 'pay_reject', payId: idP5, tracking: y5.tracking, student: y5.name, via: via });
       return json({ ok: true, payment: y5 }, 200, H);
+    }
+    if (action === 'visits') {
+      const outV = [];
+      let curV;
+      do {
+        const rrV = await kv(env).list({ prefix: 'vs:', cursor: curV });
+        for (const kV of rrV.keys) {
+          const rawV2 = await kv(env).get(kV.name);
+          if (!rawV2) continue;
+          try { outV.push(JSON.parse(rawV2)); } catch (e) {}
+        }
+        curV = rrV.list_complete ? null : rrV.cursor;
+      } while (curV);
+      outV.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return json({ ok: true, visits: outV.slice(0, 5000), count: outV.length }, 200, H);
     }
     if (action === 'attempts') {
       const outA = [];
