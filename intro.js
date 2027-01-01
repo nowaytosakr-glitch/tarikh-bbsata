@@ -74,8 +74,8 @@
   video.addEventListener('error', finish);
   video.addEventListener('stalled', function () { setTimeout(function () { if (video.readyState < 2) finish(); }, 800); });
 
-  // مهلة قصوى ٣ ثواني مهما حصل
-  setTimeout(finish, 3000);
+  // مهلة أمان: لو الفيديو مااشتغلش خالص بعد ١٢ ثانية، البوابة تتشال (مش نقفل الطالب برّه المنصة)
+  setTimeout(function () { if (!video.currentTime || video.currentTime < 0.3) finish(); }, 12000);
 
   var p = video.play();
   if (p && p.then) {
