@@ -558,7 +558,7 @@
     if (state.grade !== 'g1' || studentToken()) return '';
     if (!joinOpen) {
       return '<div class="card join-card"><b>احفظ نتايجك وتقدمك</b>' +
-        '<p class="meta">سجّل اسمك ورقمك، وكل امتحان تحله يتسجل عند أ/ عمرو وتقدر ترجع تكمّل من حيث ما وقفت.</p>' +
+        '<p class="meta">سجّل عشان نتحفظ نتايجك عند أ/ عمرو، وتقدر ترجع تكمّل من حيث ما وقفت.</p>' +
         '<button class="btn" style="width:100%" type="button" data-act="g1-join-open">سجّل اسمك ورقمك</button>' +
         '<p class="join-note">التسجيل اختياري — تقدر تذاكر من غير ما تسجل. بياناتك (الاسم والرقم) بتستخدم للمتابعة وحفظ النتايج بس، ومش بتظهر لحد تاني.</p></div>';
     }
@@ -782,7 +782,7 @@
         : '') +
       '<div class="section-head"><h2>نتايجي</h2></div>' +
       '<a class="row" href="#/myresults"><div class="row-main"><div class="row-title">محاولاتي ودرجاتي</div>' +
-      '<div class="row-sub">كل امتحان حليته محفوظ عند أ/ عمرو</div></div><span class="badge">افتح</span></a>' +
+      '<div class="row-sub">' + (studentToken() ? 'كل امتحان حليته محفوظ عند أ/ عمرو' : 'سجّل عشان نتحفظ نتايجك عند أ/ عمرو') + '</div></div><span class="badge">افتح</span></a>' +
       '<div class="section-head"><h2>الدروس</h2><span class="link">' + lessonsLabel(st.lessons) + '</span></div>' +
       (st.lessons
         ? lessonList(state.grade)
@@ -1738,7 +1738,7 @@
       'كل وحدات المنصة — الدروس بصفحات الشرح كاملة',
       'امتحانات الدروس والامتحانات الشاملة بتصحيح فوري بعد كل سؤال',
       'تلخيصات الوحدات وفيديوهات الشرح',
-      'نتايجك محفوظة عند أ/ عمرو وتظهر له في شاشة المتابعة',
+      'سجّل عشان نتحفظ نتايجك عند أ/ عمرو وتظهر له في شاشة المتابعة',
       'الأسئلة المقالية بإجاباتها النموذجية من كتاب الوزارة'
     ].map(function (t) {
       return '<div class="row"><div class="row-num" style="background:var(--gold-pale);color:var(--gold)">✓</div>' +
@@ -1761,7 +1761,7 @@
         '<div class="kv"><span>فودافون كاش</span><b>01043601347</b>' +
           '<button class="btn btn-line btn-sm" data-act="copy" data-v="01043601347">انسخ</button></div>' +
       '</div>' +
-      '<div class="notice" style="text-align:center;font-size:14px"><b>بعد التحويل سجّل رقم العملية في صفحة الدفع، والكود بيطلع لوحده أول ما التحويل يتأكد.</b></div>' +
+      '<div class="notice" style="text-align:center;font-size:14px"><b>بعد التحويل سجّل رقم العملية في صفحة الدفع. الكود بيظهرلك في صفحة حالة الطلب برقم الطلب ورقم الموبايل، وممكن أ/ عمرو يبعتهولك على واتساب.</b></div>' +
       '<a class="btn btn-purple" style="width:100%" href="#/pay">حوّلت بالفعل — سجّل التحويل</a>' +
       '<a class="btn btn-line" style="width:100%;margin-top:8px" href="' + WA_SUB + '" target="_blank" rel="noopener">محتاج مساعدة؟ كلمني على واتساب</a>' +
       '<div class="notice">لو معاك كود طالب جاهز، <b data-act="open-gate" style="cursor:pointer;text-decoration:underline">ادخل بكودك من هنا</b>.</div>' +
@@ -1809,7 +1809,7 @@
         '<button class="btn btn-line btn-sm" data-act="copy" data-v="' + PAY_VODAFONE + '">انسخ</button></div>';
 
     return '<div class="page-head"><p class="eyebrow">الدفع</p><h1>حوّل وسجّل التحويل</h1>' +
-        '<p class="meta">حوّل المبلغ على إنستا باي أو فودافون كاش، وبعدها سجّل رقم العملية هنا. أول ما أتأكد من التحويل، الكود بيطلع على نفس رقم الموبايل اللي هتكتبه.</p></div>' +
+        '<p class="meta">حوّل المبلغ على إنستا باي أو فودافون كاش، وبعدها سجّل رقم العملية هنا. أول ما التحويل يتأكد، الكود بيظهرلك في صفحة حالة الطلب برقم الطلب ورقم الموبايل، وممكن أ/ عمرو يبعتهولك على واتساب كمان.</p></div>' +
       '<div class="card">' + numHtml + '</div>' +
       '<div class="card">' + pkgHtml + '</div>' +
       '<div class="card">' +
@@ -1819,7 +1819,7 @@
           '<button class="btn ' + (payState.method === 'vodafone' ? 'btn-purple' : 'btn-line') + '" style="flex:1" data-act="pay-method" data-m="vodafone">فودافون كاش</button>' +
         '</div>' +
         '<input class="adm-input" id="payName" placeholder="اسمك زي ما كتبته في التحويل" value="' + esc(preName) + '">' +
-        '<input class="adm-input" id="payPhone" placeholder="رقم الموبايل اللي هتستلم عليه الكود" inputmode="numeric" value="' + esc(prePhone) + '" style="margin-top:8px">' +
+        '<input class="adm-input" id="payPhone" placeholder="رقم الموبايل اللي هنسجل عليه الطلب" inputmode="numeric" value="' + esc(prePhone) + '" style="margin-top:8px">' +
         '<input class="adm-input" id="payOp" placeholder="رقم العملية أو رقم التحويل" inputmode="numeric" style="margin-top:8px">' +
         '<div class="tiny" style="margin-top:6px">رقم العملية هو الرقم اللي بيظهرلك في رسالة التحويل. لو مش لاقيه، اكتب آخر ٤ أرقام من رقم المحفظة اللي حوّلت منها في خانة الملاحظات.</div>' +
         '<input class="adm-input" id="payNote" placeholder="ملاحظة (اختياري): الرقم اللي حوّلت منه" style="margin-top:8px">' +
@@ -1863,7 +1863,7 @@
       out.innerHTML = '<div class="notice" style="text-align:center"><b>التحويل اتسجل.</b><br>' +
         'رقم طلبك: <b style="font-size:18px">' + esc(d.tracking) + '</b><br>' +
         'المبلغ: <b>' + d.price + ' جنيه</b><br>' +
-        'احفظ الرقم ده. أول ما التحويل يتأكد، الكود بيظهر في «شوف حالة الطلب» تحت.</div>';
+        'احفظ الرقم ده. أول ما التحويل يتأكد، الكود بيظهر في «شوف حالة الطلب» تحت برقم الطلب ورقم الموبايل، وممكن أ/ عمرو يبعتهولك على واتساب.</div>';
     }).catch(function () { out.innerHTML = '<div class="notice off">مش قادر أوصل للسيرفر — جرب تاني.</div>'; });
   }
 
