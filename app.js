@@ -1133,7 +1133,7 @@
     welcomeSeenSet();
     var wrap = document.createElement('div');
     wrap.id = 'welcomeAd';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:9800;background:rgba(3,6,10,.96);display:flex;align-items:center;justify-content:center';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9800;background:#03060A;display:flex;align-items:center;justify-content:center';
     wrap.innerHTML = '<div style="position:relative;width:100%;max-width:430px;max-height:100%;padding:0 8px">' +
         '<video id="welcomeAdVideo" src="assets/intro-720.mp4" playsinline preload="none" ' +
           'style="width:100%;max-height:82vh;border-radius:14px;background:#000;display:block"></video>' +
