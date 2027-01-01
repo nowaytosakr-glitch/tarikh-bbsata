@@ -527,7 +527,7 @@
       var sts = stepsFor(state.grade, gi);
       for (var s = 0; s < sts.length; s++) {
         var hrefS = stepHref(state.grade, gi, sts[s].k);
-        if (hrefS.indexOf('#/summaries') === 0 && !(summariesData() || []).length) continue;
+        if (sts[s].k === 'summary' && !(summariesData() || []).length) continue;
         if (!jDone(state.grade, gi, sts[s].k)) {
           return { li: gi, step: sts[s], title: ls[i].title || ls[i].label, href: hrefS };
         }
@@ -610,7 +610,10 @@
     }
     var n = nextStep();
     if (!n) return '<div class="card"><b>خطتك</b><p class="meta">خلصت كل خطوات الصف ده.</p></div>';
-    var chips = stepsFor(state.grade, n.li).map(function (st) {
+    var chips = stepsFor(state.grade, n.li).filter(function (st) {
+      if (st.k === 'summary' && !(summariesData() || []).length) return false;
+      return true;
+    }).map(function (st) {
       var on = jDone(state.grade, n.li, st.k);
       return '<span class="jstep' + (on ? ' on' : '') + '">' + (on ? '\u2713 ' : '') + esc(st.t) + '</span>';
     }).join('');
