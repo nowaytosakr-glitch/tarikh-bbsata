@@ -591,3 +591,12 @@ body.gm-open{overflow:hidden}
 .practice-fb{margin-top:10px;font-weight:800;font-size:14px}
 .practice-fb.ok{color:#22D3A6}
 .practice-fb.bad{color:#FF8080}
+
+/* ---------- كارت فيديو الترحيب وسط الأسئلة ---------- */
+.video-card{border:2px solid var(--gold,#C9A227);background:linear-gradient(135deg,rgba(201,162,39,.16),rgba(201,162,39,.04));border-radius:18px;padding:14px;margin:16px 0}
+.video-card .vc-title{font-weight:900;font-size:17px;margin-bottom:4px}
+.video-card .vc-meta{color:#9FB0C0;font-size:13px;margin-bottom:10px}
+.vc-thumb{position:relative;display:block;width:100%;padding:0;border:0;border-radius:14px;overflow:hidden;background:#000;cursor:pointer}
+.vc-thumb img{display:block;width:100%;height:auto;opacity:.85}
+.vc-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#C9A227,#E9C766);color:#160E02;font-weight:900;font-size:16px;padding:13px 26px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.vc-video{width:100%;border-radius:14px;background:#000;display:block}

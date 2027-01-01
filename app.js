@@ -1112,6 +1112,25 @@
       (ex ? explainHtml(ex, q) : '<div class="explain"><div class="ex-head">التعليل</div><div class="ex-line ex-muted">التعليل مش جاهز للسؤال ده لسه.</div></div>');
   }
 
+  /* ---------- كارت فيديو الترحيب وسط الأسئلة (مرة واحدة للطالب) ---------- */
+  function welcomeSeen() {
+    try { return localStorage.getItem('ta3lom:intro:v3') === '1'; } catch (e) { return false; }
+  }
+  function welcomeSeenSet() {
+    try { localStorage.setItem('ta3lom:intro:v3', '1'); } catch (e) {}
+  }
+  function welcomeVideoCard() {
+    if (welcomeSeen()) return '';
+    return '<div class="card video-card" id="welcomeCard">' +
+        '<div class="vc-title">فيديو الترحيب</div>' +
+        '<div class="vc-meta">كلمة من أ/ عمرو قبل ما تبدأ — دقيقة واحدة.</div>' +
+        '<button type="button" class="vc-thumb" data-act="welcome-play" aria-label="شغّل فيديو الترحيب">' +
+          '<img src="assets/intro-poster.jpg" alt="" loading="lazy">' +
+          '<span class="vc-play">▶ شغّل الفيديو</span>' +
+        '</button>' +
+      '</div>';
+  }
+
   function viewLesson(grade, idx) {
     setActiveTab('notes');
     idx = parseInt(idx, 10);
@@ -1177,8 +1196,20 @@
       var restIdx = [];
       lesson.mcq.forEach(function (q, i) { if (q.sec == null) restIdx.push(i); });
       qHtml = bySecHtml + (restIdx.length ? '<div class="sec-head">أسئلة عامة على الدرس</div>' + restIdx.map(function (i) { return qBlock(lesson.mcq[i], i, qBase + i + 1); }).join('') : '');
+      /* الكارت في وسط الأسئلة: بعد أول مجموعة، أو بعد نص الأسئلة */
+      var headEnd = qHtml.indexOf('</div>', qHtml.indexOf('class="sec-head"'));
+      var cut = headEnd > 0 ? qHtml.indexOf('<div class="sec-head"', headEnd) : -1;
+      if (cut > 0) {
+        qHtml = qHtml.slice(0, cut) + welcomeVideoCard() + qHtml.slice(cut);
+      } else {
+        var half = Math.ceil(lesson.mcq.length / 2);
+        var cards = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); });
+        qHtml = cards.slice(0, half).join('') + welcomeVideoCard() + cards.slice(half).join('');
+      }
     } else {
-      qHtml = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); }).join('');
+      var half2 = Math.ceil(lesson.mcq.length / 2);
+      var cards2 = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); });
+      qHtml = cards2.slice(0, half2).join('') + welcomeVideoCard() + cards2.slice(half2).join('');
     }
 
     var ansSet = (window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null;
@@ -2654,6 +2685,16 @@
     if (act === 'invite-close') {
       var iw = document.getElementById('inviteWrap');
       if (iw) iw.parentNode.removeChild(iw);
+      return;
+    }
+    if (act === 'welcome-play') {
+      var box = document.getElementById('welcomeCard');
+      if (!box) return;
+      box.innerHTML = '<div class="vc-title">فيديو الترحيب</div>' +
+        '<video class="vc-video" src="assets/intro-720.mp4" poster="assets/intro-poster.jpg" controls autoplay playsinline preload="auto"></video>';
+      welcomeSeenSet();
+      var vv = box.querySelector('video');
+      if (vv) { var pr = vv.play(); if (pr && pr.catch) pr.catch(function () {}); }
       return;
     }
     if (act === 'practice-answer') {
