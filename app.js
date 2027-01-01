@@ -836,6 +836,15 @@
     setTimeout(sumSyncInd, 350);
   }
 
+  /* تاب «تلخيص» بيظهر بس للصف اللي ليه ملخصات فعلية.
+     ملخصات أولى ثانوي لسه مش مكتوبة، فالتاب بيتخفي في أولى ويظهر في تانية. */
+  function syncSummariesTab() {
+    var tab = document.querySelector('#tabbar a[data-tab="summaries"]');
+    if (!tab) return;
+    var has = (summariesData() || []).length > 0;
+    tab.style.display = has ? '' : 'none';
+  }
+
   function viewSummaries() {
     setActiveTab('summaries');
     var G = GRADES[state.grade];
@@ -2487,6 +2496,7 @@
     state.grade = g;
     save('ta3lom:grade', g);
     gradeLabel.textContent = GRADES[g].short;
+    syncSummariesTab();
   }
 
   gradeBtn.addEventListener('click', function () {
