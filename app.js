@@ -1990,10 +1990,57 @@
   }
   function visitKeyGet() { try { return sessionStorage.getItem('ta3lom:visitkey') || ''; } catch (e) { return ''; } }
   function visitKeySet(k) { try { sessionStorage.setItem('ta3lom:visitkey', k); } catch (e) {} }
+  function deviceLabel() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'آيفون';
+    if (/Android/i.test(ua)) return 'أندرويد';
+    return 'كمبيوتر';
+  }
+
+  /* شاشة صغيرة بعد الافتتاحية: اسم الطالب + رقم اختياري. مرة واحدة، وبتتحفظ في المتصفح. */
+  function nameGateShow() {
+    if (document.getElementById('nameGate')) return;
+    var wrap = document.createElement('div');
+    wrap.id = 'nameGate';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(5,9,15,.92);display:flex;align-items:center;justify-content:center;padding:18px';
+    wrap.innerHTML = '<div style="background:#0D141D;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px;max-width:360px;width:100%">' +
+      '<div style="font-weight:900;font-size:19px;margin-bottom:6px">اسمك إيه؟</div>' +
+      '<div style="color:#9FB0C0;font-size:13px;line-height:1.7;margin-bottom:12px">اكتب اسمك عشان أ/ عمرو يعرف مين دخل، وتتحفظ نتايجك باسمك.</div>' +
+      '<input id="ngName" type="text" autocomplete="name" placeholder="الاسم بالكامل" style="width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0A1119;color:#fff;font-family:inherit;font-size:15px">' +
+      '<input id="ngPhone" type="tel" inputmode="numeric" placeholder="رقم الموبايل (اختياري)" style="width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:#0A1119;color:#fff;font-family:inherit;font-size:15px;margin-top:8px">' +
+      '<button id="ngGo" type="button" style="width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:linear-gradient(135deg,#22D3A6,#12B48A);color:#04140F;font-family:inherit;font-weight:900;font-size:16px">يلا بينا</button>' +
+      '<button id="ngSkip" type="button" style="width:100%;margin-top:8px;padding:10px;border:0;background:transparent;color:#8FA0B0;font-family:inherit;font-size:13px">مش دلوقتي</button>' +
+      '<div id="ngMsg" style="color:#FF8080;font-size:13px;margin-top:6px"></div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    var nm = document.getElementById('ngName');
+    var ph = document.getElementById('ngPhone');
+    var msg = document.getElementById('ngMsg');
+    function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+    document.getElementById('ngGo').addEventListener('click', function () {
+      var n = (nm.value || '').trim();
+      var p = (ph.value || '').replace(/[^0-9]/g, '');
+      if (n.length < 3) { msg.textContent = 'اكتب اسمك بالكامل.'; return; }
+      playerSave(n, p);
+      visitLog('name');
+      close();
+    });
+    document.getElementById('ngSkip').addEventListener('click', function () {
+      try { sessionStorage.setItem('ta3lom:nameskip', '1'); } catch (e) {}
+      close();
+    });
+  }
+
+  function nameGateMaybe() {
+    if (playerName()) return;
+    try { if (sessionStorage.getItem('ta3lom:nameskip') === '1') return; } catch (e) {}
+    nameGateShow();
+  }
+
   function visitLog(stage) {
     var vid = visitId();
     if (!vid) return;
-    apiPost('/visit/log', { vid: vid, grade: state.grade, stage: stage, key: visitKeyGet() })
+    apiPost('/visit/log', { vid: vid, grade: state.grade, stage: stage, key: visitKeyGet(), name: playerName() || '', page: (location.hash || '#/home'), dev: deviceLabel() })
       .then(function (d) { if (d && d.ok && d.key) visitKeySet(d.key); })
       .catch(function () {});
   }
@@ -2731,7 +2778,8 @@
   setGrade(state.grade);
   try {
     visitLog('open');
-    window.addEventListener('ta3lom:opened', function () { visitLog('intro'); });
+    window.addEventListener('ta3lom:opened', function () { visitLog('intro'); nameGateMaybe(); });
+    setTimeout(function () { if (!document.getElementById('openGate')) nameGateMaybe(); }, 1200);
     if (sessionStorage.getItem('ta3lom:opened:v1') === '1') visitLog('intro');
   } catch (e) {}
   render();

@@ -750,12 +750,15 @@ async function handle(req, env) {
     if (!vidV) return json({ ok: false, error: 'vid' }, 400, H);
     const stageV = String(body.stage || 'open');
     const gradeV = String(body.grade || '') === 'g1' ? 'g1' : 'g2';
+    const nameV = clip(body.name, 60).trim();
+    const pageV = clip(body.page, 40);
+    const devV = clip(body.dev, 30);
     const tsV = Date.now();
     let keyV = String(body.key || '').trim();
     if (stageV === 'open' || !keyV) {
       const idV = 'v_' + tsV.toString(36) + Math.random().toString(36).slice(2, 6);
       keyV = 'vs:' + String(tsV).padStart(13, '0') + '-' + idV;
-      const recV = { id: idV, vid: vidV, grade: gradeV, intro: 0, exam: 0, done: 0, ts: tsV, day: cairoDay(tsV) };
+      const recV = { id: idV, vid: vidV, grade: gradeV, name: nameV, page: pageV, dev: devV, intro: 0, exam: 0, done: 0, ts: tsV, day: cairoDay(tsV) };
       await kv(env).put(keyV, JSON.stringify(recV));
       return json({ ok: true, key: keyV }, 200, H);
     }
@@ -764,6 +767,7 @@ async function handle(req, env) {
     let recV = null;
     try { recV = JSON.parse(rawV); } catch (e) { return json({ ok: false, error: 'bad' }, 400, H); }
     if (stageV === 'intro') recV.intro = 1;
+    if (stageV === 'name') { recV.name = nameV; if (pageV) recV.page = pageV; if (devV) recV.dev = devV; }
     if (stageV === 'exam') recV.exam = 1;
     if (stageV === 'submit') { recV.exam = 1; recV.done = 1; }
     await kv(env).put(keyV, JSON.stringify(recV));

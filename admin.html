@@ -82,6 +82,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
       <button data-tab="payments">المدفوعات</button>
       <button data-tab="attempts">محاولات الطلبة</button>
       <button data-tab="visits">الزيارات</button>
+      <button data-tab="visitors">مين دخل</button>
     </div>
 
     <section id="tab-students">
@@ -184,6 +185,19 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
         <div id="visDays"></div>
       </div>
     </section>
+    <section id="tab-visitors" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">مين دخل المنصة</b>
+          <div style="display:flex;gap:6px">
+            <button class="ghost mini" id="refreshVisitors">تحديث</button>
+            <button class="ghost mini" id="exportVisitors">تصدير CSV</button>
+          </div>
+        </div>
+        <div id="visitorStats" class="hint">بيحمّل…</div>
+        <div id="visitorRows"></div>
+      </div>
+    </section>
   </div>
 </main>
 <script>
@@ -208,7 +222,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   function isTest(name){ return /^فحص المنصة/.test(String(name||'')); }
   function fmt(ts){ if(!ts) return '—'; var d=new Date(ts); return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
   function pct(a,b){ return b? Math.round(a/b*100) : 0; }
-  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); loadAttempts(); loadVisits(); }
+  function afterKey(){ setupCard.classList.add('hidden'); loginCard.classList.add('hidden'); panel.classList.remove('hidden'); load(); loadResults(); loadRequests(); loadPayments(); loadAttempts(); loadVisits(); loadVisitors(); }
 
   /* ---------- الطلبة ---------- */
   function load(){
@@ -430,12 +444,62 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     }).catch(function(){ st.textContent='مش قادر أوصل للسيرفر.'; });
   }
 
+
+  /* ---------- مين دخل ---------- */
+  var VISITORS=[];
+  function loadVisitors(){
+    var st=document.getElementById('visitorStats'), box=document.getElementById('visitorRows');
+    st.textContent='بيحمّل…'; box.innerHTML='';
+    call('visits').then(function(d){
+      if(!d.ok){ st.textContent='المفتاح مش صح.'; return; }
+      var all=d.visits||[];
+      if(!all.length){ st.textContent='مفيش زيارات مسجلة لسه.'; return; }
+      var todayKey=new Date().toLocaleDateString('en-CA').replace(/-/g,'');
+      var byName={}, todayNames={}, noName=0, todayVisits=0;
+      all.forEach(function(v){
+        var nm=(v.name||'').trim();
+        var key=nm||'بدون اسم';
+        if(!nm) noName++;
+        var dk=v.day||new Date(v.ts).toLocaleDateString('en-CA').replace(/-/g,'');
+        if(dk===todayKey){ todayVisits++; if(nm) todayNames[nm]=1; }
+        var o=byName[key];
+        if(!o){ o=byName[key]={name:key, first:v.ts, last:v.ts, n:0, exam:0, done:0, dev:v.dev||'', page:v.page||''}; }
+        o.n++;
+        if(v.ts<o.first) o.first=v.ts;
+        if(v.ts>o.last) { o.last=v.ts; o.dev=v.dev||o.dev; o.page=v.page||o.page; }
+        if(v.exam) o.exam=1;
+        if(v.done) o.done=1;
+      });
+      VISITORS=Object.keys(byName).map(function(k){return byName[k];}).sort(function(a,b){return b.last-a.last;});
+      st.innerHTML='<div style="line-height:2">أسماء مختلفة النهاردة: <b>'+Object.keys(todayNames).length+'</b> · زيارات النهاردة: <b>'+todayVisits+'</b><br>'+
+        'إجمالي الزيارات: <b>'+all.length+'</b> · إجمالي الأسماء: <b>'+(Object.keys(byName).length-(byName['بدون اسم']?1:0))+'</b> · بدون اسم: <b>'+noName+'</b></div>';
+      box.innerHTML='<div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>أول زيارة</th><th>آخر زيارة</th><th>عدد الزيارات</th><th>الحالة</th></tr></thead><tbody>'+
+        VISITORS.map(function(o){
+          var state = o.done? '<span class="pill ok">خلّص امتحان</span>' : (o.exam? '<span class="pill wait">بدأ امتحان</span>' : '<span class="pill">فتح بس</span>');
+          return '<tr><td>'+esc(o.name)+'</td><td class="hint">'+fmt(o.first)+'</td><td class="hint">'+fmt(o.last)+'</td><td>'+o.n+'</td><td>'+state+'</td></tr>';
+        }).join('')+'</tbody></table></div>';
+    }).catch(function(){ st.textContent='مش قادر أوصل للسيرفر.'; });
+  }
+  function exportVisitors(){
+    if(!VISITORS.length){ alert('مفيش بيانات.'); return; }
+    var lines=[['الاسم','أول زيارة','آخر زيارة','عدد الزيارات','الحالة','الجهاز','آخر صفحة'].join(',')];
+    VISITORS.forEach(function(o){
+      var stt = o.done? 'خلّص امتحان' : (o.exam? 'بدأ امتحان':'فتح بس');
+      var row=[o.name, fmt(o.first), fmt(o.last), o.n, stt, o.dev||'', o.page||''];
+      lines.push(row.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(','));
+    });
+    var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+    var url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download='مين-دخل-'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  }
+
   /* ---------- أحداث ---------- */
   document.querySelector('.tabs').addEventListener('click', function(e){
     var b=e.target.closest('button[data-tab]'); if(!b) return;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    ['students','results','requests','payments','attempts','visits'].forEach(function(t){
+    ['students','results','requests','payments','attempts','visits','visitors'].forEach(function(t){
       document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab);
     });
     if(b.dataset.tab==='results') loadResults();
@@ -443,6 +507,7 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
     if(b.dataset.tab==='payments') loadPayments();
     if(b.dataset.tab==='attempts') loadAttempts();
     if(b.dataset.tab==='visits') loadVisits();
+    if(b.dataset.tab==='visitors') loadVisitors();
   });
 
   document.getElementById('doSetup').addEventListener('click', function(){
@@ -489,6 +554,8 @@ code{background:#f4ecdd;padding:3px 7px;border-radius:6px;font:700 13px/1 monosp
   document.getElementById('refreshAttempts').addEventListener('click', loadAttempts);
   document.getElementById('exportAttempts').addEventListener('click', exportAttempts);
   document.getElementById('refreshVisits').addEventListener('click', loadVisits);
+  document.getElementById('refreshVisitors').addEventListener('click', loadVisitors);
+  document.getElementById('exportVisitors').addEventListener('click', exportVisitors);
   document.getElementById('addBtn').addEventListener('click', function(){
     var name=(document.getElementById('stName').value||'').trim();
     if(!name){ alert('اكتب اسم الطالب'); return; }
