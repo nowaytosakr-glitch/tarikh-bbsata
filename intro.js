@@ -33,6 +33,10 @@
     'background:rgba(24,8,34,.78);color:#F0D9A8;font:700 15px/1 "Cairo","Segoe UI",sans-serif;',
     'cursor:pointer;letter-spacing:.2px}',
     '#introSkip:active{transform:scale(.97)}',
+    '#introPlay{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;',
+    'padding:16px 40px;border-radius:999px;border:0;background:linear-gradient(135deg,#C9A227,#E9C766);',
+    'color:#160E02;font:900 20px/1 "Cairo","Segoe UI",sans-serif;box-shadow:0 10px 30px rgba(201,162,39,.45);cursor:pointer}',
+    '#introPlay.show{display:block}',
     'body.intro-locked{overflow:hidden}'
   ].join('');
   document.head.appendChild(style);
@@ -41,7 +45,8 @@
   gate.id = 'introGate';
   gate.innerHTML = '<video id="introVideo" src="assets/intro-720.mp4" playsinline preload="auto" muted></video>' +
     '<button id="introSound" type="button" aria-label="تشغيل الصوت">🔇</button>' +
-    '<button id="introSkip" type="button">تخطي ›</button>';
+    '<button id="introSkip" type="button">تخطي ›</button>' +
+    '<button id="introPlay" type="button">شغّل ›</button>';
   document.body.appendChild(gate);
   document.body.classList.add('intro-locked');
 
@@ -60,6 +65,15 @@
     try { window.dispatchEvent(new Event('ta3lom:opened')); } catch (e) {}
   }
 
+  var playBtn = document.getElementById('introPlay');
+  playBtn.addEventListener('click', function () {
+    playBtn.classList.remove('show');
+    var pp = video.play();
+    if (pp && pp.catch) pp.catch(function () { playBtn.classList.add('show'); });
+  });
+  video.addEventListener('click', function () { if (video.paused) { playBtn.click(); } });
+  setTimeout(function () { if (video.paused && !done) playBtn.classList.add('show'); }, 1500);
+
   skipBtn.addEventListener('click', finish);
   skipBtn.addEventListener('touchend', function (e) { e.preventDefault(); finish(); }, { passive: false });
 
@@ -70,6 +84,7 @@
     if (!video.muted) video.play().catch(function () {});
   });
 
+  video.addEventListener('playing', function () { playBtn.classList.remove('show'); });
   video.addEventListener('ended', finish);
   video.addEventListener('error', finish);
   video.addEventListener('stalled', function () { setTimeout(function () { if (video.readyState < 2) finish(); }, 800); });
