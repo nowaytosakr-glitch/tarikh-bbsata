@@ -6,7 +6,7 @@
 <title>تعلم التاريخ الوطني ببساطة</title>
 <meta name="description" content="تطبيق أ/ عمرو أحمد صقر للتاريخ الوطني: ملخصات، شرح، خرائط ذهنية، فيديوهات، وامتحانات إلكترونية.">
 <meta name="theme-color" content="#070C12">
-<link rel="manifest" href="manifest.json?v=251">
+<link rel="manifest" href="manifest.json?v=253">
 <link rel="icon" href="assets/icon-192.png" type="image/png">
 <link rel="preload" as="image" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -21,8 +21,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=251">
-<link rel="stylesheet" href="theme-night.css?v=251">
+<link rel="stylesheet" href="style.css?v=253">
+<link rel="stylesheet" href="theme-night.css?v=253">
+
+<style>
+/* شاشة الافتتاحية + شريط المراجعة */
+.open-gate{position:fixed;inset:0;z-index:9999;background:#05090F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;overscroll-behavior:contain}
+.open-gate[hidden]{display:none}
+.open-gate video{width:100%;max-width:430px;max-height:78vh;border-radius:18px;background:#000;box-shadow:0 18px 50px rgba(0,0,0,.6);object-fit:contain}
+.open-gate video::-webkit-media-controls{display:none!important}
+.open-gate video::-internal-media-controls-overlay-cast-button{display:none!important}
+.open-gate video::-webkit-media-controls-overlay-play-button{display:none!important}
+.open-gate video::-webkit-media-controls-panel{display:none!important}
+.open-play{position:absolute;inset:auto auto auto auto;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#C9A227,#E9C766);color:#160E02;font-family:inherit;font-weight:900;font-size:20px;border:0;border-radius:999px;padding:16px 44px;box-shadow:0 10px 30px rgba(201,162,39,.45);cursor:pointer}
+.open-play[hidden]{display:none}
+.open-note{color:#B9C4D0;font-size:13px;text-align:center;font-family:inherit;max-width:320px;line-height:1.6}
+.open-skip{background:transparent;color:#B9C4D0;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:10px 22px;font-family:inherit;font-size:13px;cursor:pointer}
+.open-skip[hidden]{display:none}
+.rev-banner{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;z-index:9000;max-width:90vw;text-align:center;background:linear-gradient(135deg,#C9A227,#F0D37A);color:#150D01;font-family:inherit;font-weight:900;font-size:16px;line-height:1.35;padding:12px 22px;border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.18) inset;transition:opacity .35s ease,transform .35s ease}
+.rev-banner.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
 </head>
 <body>
 <div class="app">
@@ -76,22 +94,83 @@
     </a>
   </nav>
 </div>
-<script src="auth.js?v=251"></script>
-<script src="config.js?v=251"></script>
-<script src="db-config.js?v=251"></script>
-<script src="db.js?v=251"></script>
-<script src="data.js?v=251"></script>
-<script src="explanations.js?v=251"></script>
-<script src="essays.js?v=251"></script>
-  <script src="essays_g1_exam.js?v=251"></script>
-<script src="essays_g2_exam.js?v=251"></script>
-<script src="essay_eval.js?v=251"></script>
-<script src="lessons/index.js?v=251"></script>
-<script src="summaries/index.js?v=251"></script>
-<script src="summaries/g1.js?v=251"></script>
-<script src="videos/index.js?v=251"></script>
-<script src="app.js?v=251"></script>
-<script src="game/game.js?v=251"></script>
-<script src="intro.js?v=251"></script>
+<script src="auth.js?v=253"></script>
+<script src="config.js?v=253"></script>
+<script src="db-config.js?v=253"></script>
+<script src="db.js?v=253"></script>
+<script src="data.js?v=253"></script>
+<script src="explanations.js?v=253"></script>
+<script src="essays.js?v=253"></script>
+  <script src="essays_g1_exam.js?v=253"></script>
+<script src="essays_g2_exam.js?v=253"></script>
+<script src="essay_eval.js?v=253"></script>
+<script src="lessons/index.js?v=253"></script>
+<script src="summaries/index.js?v=253"></script>
+<script src="summaries/g1.js?v=253"></script>
+<script src="videos/index.js?v=253"></script>
+<script src="app.js?v=253"></script>
+<script src="game/game.js?v=253"></script>
+<script src="intro.js?v=253"></script>
+
+<div class="open-gate" id="openGate" hidden>
+  <video id="openVid" src="assets/opening.mp4?v=253" poster="assets/opening-poster.jpg" playsinline preload="auto" controlslist="nodownload" disablepictureinpicture></video>
+  <button class="open-play" id="openPlay" type="button">شغّل</button>
+  <div class="open-note" id="openNote">اتفرج على الفيديو للآخر — المنصة بتفتح لوحدها بعده</div>
+  <button class="open-skip" id="openSkip" type="button" hidden>الفيديو مش شغال — اضغط للمتابعة</button>
+</div>
+<script>
+(function () {
+  var SEEN = 'ta3lom:opened:v1';
+  var gate = document.getElementById('openGate');
+  var vid = document.getElementById('openVid');
+  var play = document.getElementById('openPlay');
+  var skip = document.getElementById('openSkip');
+  var note = document.getElementById('openNote');
+
+  function startBanner() {
+    if (document.getElementById('revBanner')) return;
+    var el = document.createElement('div');
+    el.id = 'revBanner';
+    el.className = 'rev-banner';
+    el.textContent = 'مراجعة قوية في التاريخ — جمعة وسبت';
+    document.body.appendChild(el);
+    function cycle() {
+      el.classList.add('on');
+      setTimeout(function () { el.classList.remove('on'); }, 5600);
+      setTimeout(cycle, 40000 + Math.random() * 20000);
+    }
+    setTimeout(cycle, 10000);
+  }
+
+  function unlock() {
+    try { sessionStorage.setItem(SEEN, '1'); } catch (e) {}
+    if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+    startBanner();
+  }
+
+  var seen = false;
+  try { seen = sessionStorage.getItem(SEEN) === '1'; } catch (e) {}
+  if (seen || !gate) { if (gate && gate.parentNode) gate.parentNode.removeChild(gate); startBanner(); return; }
+
+  gate.hidden = false;
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+
+  vid.addEventListener('ended', unlock);
+  vid.addEventListener('playing', function () { play.hidden = true; note.textContent = 'المنصة بتفتح لوحدها بعد الفيديو'; });
+  vid.addEventListener('error', function () { play.hidden = true; skip.hidden = false; note.textContent = 'مش قادر أشغّل الفيديو على الشبكة دي.'; });
+  play.addEventListener('click', function () {
+    var pr = vid.play();
+    if (pr && pr.catch) pr.catch(function () { note.textContent = 'اضغط تشغيل في الفيديو تحت.'; });
+    play.hidden = true;
+  });
+  skip.addEventListener('click', unlock);
+
+  var p = vid.play();
+  if (p && p.then) { p.then(function () { play.hidden = true; }).catch(function () { play.hidden = false; }); }
+})();
+</script>
 </body>
 </html>
