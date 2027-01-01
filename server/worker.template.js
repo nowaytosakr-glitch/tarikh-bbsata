@@ -29,7 +29,8 @@ function quizInPlan(rec, grade, type, idx) {
 }
 
 function cors(o) {
-  const ok = ALLOWED.includes(o);
+  const isPreview = /^https:\/\/[a-z0-9-]+\.tarikh-bbsata\.pages\.dev$/.test(String(o || ''));
+  const ok = ALLOWED.includes(o) || isPreview;
   return {
     'Access-Control-Allow-Origin': ok ? o : ALLOWED[0],
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
@@ -491,6 +492,34 @@ async function handle(req, env) {
     const daysF = Math.max(1, Math.ceil((fs2.end - nowF) / 86400000) + 1);
     const tokenF = await makeToken(fname, env.SIGNING_KEY, daysF, { i: sidF, f: 1 });
     return json({ ok: true, name: fname, token: tokenF, until: fs2.end, units: fs2.units, exams: fs2.exams }, 200, H);
+  }
+
+  /* تسجيل خفيف لأولى ثانوي: اسم + رقم بس، من غير كود. بيرجّع توكن طالب عادي
+     عشان النتايج والتقدم يتخزنوا على حسابه زي أي طالب. */
+  if (url.pathname === '/g1/join') {
+    const gname = clip(String(body.name || '').trim(), 60);
+    const gphone = digitsOnly(body.phone);
+    if (gname.length < 3) return json({ ok: false, error: 'name' }, 400, H);
+    if (gphone.length < 10) return json({ ok: false, error: 'phone' }, 400, H);
+    const nowG = Date.now();
+    const pkG = phoneKey(gphone);
+    let sidG = await kv(env).get('p:' + pkG);
+    let fresh = false;
+    if (!sidG) {
+      fresh = true;
+      sidG = 'g' + nowG.toString(36) + Math.random().toString(36).slice(2, 8);
+      const recG = { id: sidG, name: gname, phone: gphone, grade: 'g1', plan: 'all', active: true, free: true, source: 'g1free', createdAt: nowG, lastLogin: nowG, logins: 1 };
+      await kv(env).put('s:' + sidG, JSON.stringify(recG));
+      await kv(env).put('p:' + pkG, sidG);
+    } else {
+      const oldG = JSON.parse((await kv(env).get('s:' + sidG)) || '{}');
+      if (oldG.active === false) return json({ ok: false, error: 'revoked' }, 403, H);
+      oldG.lastLogin = nowG; oldG.logins = (oldG.logins || 0) + 1;
+      if (!oldG.name && gname) oldG.name = gname;
+      await kv(env).put('s:' + sidG, JSON.stringify(oldG));
+    }
+    const tokenG = await makeToken(gname, env.SIGNING_KEY, STUDENT_DAYS, { i: sidG, pl: 'all', u: '', g: 'g1' });
+    return json({ ok: true, name: gname, token: tokenG, plan: 'all', fresh: fresh }, 200, H);
   }
 
   if (url.pathname === '/owner') {
@@ -986,6 +1015,22 @@ async function handle(req, env) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    try {
+      if (!env.DB) return;
+      const rows = await env.DB.prepare('SELECT k, v FROM kv').all();
+      const data = (rows && rows.results) ? rows.results : [];
+      const day = new Date().toISOString().slice(0, 10);
+      await env.STUDENTS.put('bk:' + day, JSON.stringify({ day: day, rows: data.length, data: data }));
+      await env.STUDENTS.put('bk:latest', JSON.stringify({ day: day, rows: data.length }));
+      const list = await env.STUDENTS.list({ prefix: 'bk:20' });
+      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      for (const k of (list && list.keys) || []) {
+        const d = k.name.replace('bk:', '');
+        if (d < cutoff) await env.STUDENTS.delete(k.name);
+      }
+    } catch (e) {}
+  },
   async fetch(request, env, ctx) {
     return handle(request, { STUDENTS: env.STUDENTS, DB: env.DB || null, SIGNING_KEY: env.SIGNING_KEY, ADMIN_KEY: env.ADMIN_KEY });
   }

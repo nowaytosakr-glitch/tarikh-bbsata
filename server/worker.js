@@ -29,7 +29,6 @@ function quizInPlan(rec, grade, type, idx) {
 }
 
 function cors(o) {
-  /* نسمح كمان بنسخ المعاينة (preview) بتاعة نفس المشروع */
   const isPreview = /^https:\/\/[a-z0-9-]+\.tarikh-bbsata\.pages\.dev$/.test(String(o || ''));
   const ok = ALLOWED.includes(o) || isPreview;
   return {
@@ -1016,6 +1015,22 @@ async function handle(req, env) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    try {
+      if (!env.DB) return;
+      const rows = await env.DB.prepare('SELECT k, v FROM kv').all();
+      const data = (rows && rows.results) ? rows.results : [];
+      const day = new Date().toISOString().slice(0, 10);
+      await env.STUDENTS.put('bk:' + day, JSON.stringify({ day: day, rows: data.length, data: data }));
+      await env.STUDENTS.put('bk:latest', JSON.stringify({ day: day, rows: data.length }));
+      const list = await env.STUDENTS.list({ prefix: 'bk:20' });
+      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      for (const k of (list && list.keys) || []) {
+        const d = k.name.replace('bk:', '');
+        if (d < cutoff) await env.STUDENTS.delete(k.name);
+      }
+    } catch (e) {}
+  },
   async fetch(request, env, ctx) {
     return handle(request, { STUDENTS: env.STUDENTS, DB: env.DB || null, SIGNING_KEY: env.SIGNING_KEY, ADMIN_KEY: env.ADMIN_KEY });
   }
