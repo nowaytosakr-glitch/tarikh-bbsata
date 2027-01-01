@@ -610,7 +610,11 @@
     }
     var n = nextStep();
     if (!n) return '<div class="card"><b>خطتك</b><p class="meta">خلصت كل خطوات الصف ده.</p></div>';
-    var chips = stepsFor(state.grade, n.li).map(function (st) {
+    var chips = stepsFor(state.grade, n.li).filter(function (st) {
+      /* خطوة التلخيص بتختفي لو الصف مفيهوش ملخصات */
+      if (st.k === 'summary' && !(summariesData() || []).length) return false;
+      return true;
+    }).map(function (st) {
       var on = jDone(state.grade, n.li, st.k);
       return '<span class="jstep' + (on ? ' on' : '') + '">' + (on ? '\u2713 ' : '') + esc(st.t) + '</span>';
     }).join('');
