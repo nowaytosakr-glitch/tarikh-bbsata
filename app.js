@@ -526,8 +526,10 @@
       var gi = all.indexOf(ls[i]);
       var sts = stepsFor(state.grade, gi);
       for (var s = 0; s < sts.length; s++) {
+        var hrefS = stepHref(state.grade, gi, sts[s].k);
+        if (hrefS.indexOf('#/summaries') === 0 && !(summariesData() || []).length) continue;
         if (!jDone(state.grade, gi, sts[s].k)) {
-          return { li: gi, step: sts[s], title: ls[i].title || ls[i].label, href: stepHref(state.grade, gi, sts[s].k) };
+          return { li: gi, step: sts[s], title: ls[i].title || ls[i].label, href: hrefS };
         }
       }
     }
@@ -749,6 +751,7 @@
     }
 
     return '' +
+      summariesBanner() +
       '<section class="hero">' +
         '<h1>أقوى منصة في التاريخ في الأسئلة المقالية</h1>' +
         (state.grade === 'g1'
