@@ -1119,16 +1119,55 @@
   function welcomeSeenSet() {
     try { localStorage.setItem('ta3lom:intro:v3', '1'); } catch (e) {}
   }
-  function welcomeVideoCard() {
-    if (welcomeSeen()) return '';
-    return '<div class="card video-card" id="welcomeCard">' +
-        '<div class="vc-title">فيديو الترحيب</div>' +
-        '<div class="vc-meta">كلمة من أ/ عمرو قبل ما تبدأ — دقيقة واحدة.</div>' +
-        '<button type="button" class="vc-thumb" data-act="welcome-play" aria-label="شغّل فيديو الترحيب">' +
-          '<img src="assets/intro-poster.jpg" alt="" loading="lazy">' +
-          '<span class="vc-play">▶ شغّل الفيديو</span>' +
-        '</button>' +
+  /* إعلان الترحيب: يطلع فجأة بين سؤالين، مرة واحدة للطالب، زي إعلان يوتيوب */
+  function adCountGet() {
+    try { return parseInt(localStorage.getItem('ta3lom:qcount') || '0', 10) || 0; } catch (e) { return 0; }
+  }
+  function adCountBump() {
+    try { localStorage.setItem('ta3lom:qcount', String(adCountGet() + 1)); } catch (e) {}
+  }
+  function welcomeAdMaybe() {
+    if (welcomeSeen()) return;
+    if (adCountGet() < 5) return;
+    if (document.getElementById('welcomeAd')) return;
+    welcomeSeenSet();
+    var wrap = document.createElement('div');
+    wrap.id = 'welcomeAd';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9800;background:rgba(3,6,10,.96);display:flex;align-items:center;justify-content:center';
+    wrap.innerHTML = '<div style="position:relative;width:100%;max-width:430px;max-height:100%;padding:0 8px">' +
+        '<video id="welcomeAdVideo" src="assets/intro-720.mp4" playsinline preload="none" ' +
+          'style="width:100%;max-height:82vh;border-radius:14px;background:#000;display:block"></video>' +
+        '<button id="welcomeAdSkip" type="button" disabled ' +
+          'style="position:absolute;top:10px;left:10px;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.35);' +
+          'background:rgba(0,0,0,.65);color:#fff;font-family:inherit;font-weight:800;font-size:14px;cursor:default">تخطي خلال ٥</button>' +
+        '<div style="text-align:center;color:#8FA0B0;font-size:12px;margin-top:8px">إعلان — فيديو الترحيب</div>' +
       '</div>';
+    document.body.appendChild(wrap);
+    var vid = document.getElementById('welcomeAdVideo');
+    var skip = document.getElementById('welcomeAdSkip');
+    var left = 5;
+    var tick = setInterval(function () {
+      left--;
+      if (left > 0) { skip.textContent = 'تخطي خلال ' + left; }
+      else {
+        clearInterval(tick);
+        skip.disabled = false;
+        skip.textContent = 'تخطي ›';
+        skip.style.cursor = 'pointer';
+        skip.style.background = 'rgba(255,255,255,.92)';
+        skip.style.color = '#111';
+      }
+    }, 1000);
+    function close() {
+      clearInterval(tick);
+      try { vid.pause(); } catch (e) {}
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }
+    skip.addEventListener('click', function () { if (!skip.disabled) close(); });
+    vid.addEventListener('ended', close);
+    vid.addEventListener('error', close);
+    var pr = vid.play();
+    if (pr && pr.catch) pr.catch(function () { vid.muted = true; vid.play().catch(function () {}); });
   }
 
   function viewLesson(grade, idx) {
@@ -1196,20 +1235,8 @@
       var restIdx = [];
       lesson.mcq.forEach(function (q, i) { if (q.sec == null) restIdx.push(i); });
       qHtml = bySecHtml + (restIdx.length ? '<div class="sec-head">أسئلة عامة على الدرس</div>' + restIdx.map(function (i) { return qBlock(lesson.mcq[i], i, qBase + i + 1); }).join('') : '');
-      /* الكارت في وسط الأسئلة: بعد أول مجموعة، أو بعد نص الأسئلة */
-      var headEnd = qHtml.indexOf('</div>', qHtml.indexOf('class="sec-head"'));
-      var cut = headEnd > 0 ? qHtml.indexOf('<div class="sec-head"', headEnd) : -1;
-      if (cut > 0) {
-        qHtml = qHtml.slice(0, cut) + welcomeVideoCard() + qHtml.slice(cut);
-      } else {
-        var half = Math.ceil(lesson.mcq.length / 2);
-        var cards = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); });
-        qHtml = cards.slice(0, half).join('') + welcomeVideoCard() + cards.slice(half).join('');
-      }
     } else {
-      var half2 = Math.ceil(lesson.mcq.length / 2);
-      var cards2 = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); });
-      qHtml = cards2.slice(0, half2).join('') + welcomeVideoCard() + cards2.slice(half2).join('');
+      qHtml = lesson.mcq.map(function (q, i) { return qBlock(q, i, qBase + i + 1); }).join('');
     }
 
     var ansSet = (window.ESSAY_ANSWERS && window.ESSAY_ANSWERS[grade + ':' + idx]) || null;
@@ -2687,16 +2714,6 @@
       if (iw) iw.parentNode.removeChild(iw);
       return;
     }
-    if (act === 'welcome-play') {
-      var box = document.getElementById('welcomeCard');
-      if (!box) return;
-      box.innerHTML = '<div class="vc-title">فيديو الترحيب</div>' +
-        '<video class="vc-video" src="assets/intro-720.mp4" poster="assets/intro-poster.jpg" controls autoplay playsinline preload="auto"></video>';
-      welcomeSeenSet();
-      var vv = box.querySelector('video');
-      if (vv) { var pr = vv.play(); if (pr && pr.catch) pr.catch(function () {}); }
-      return;
-    }
     if (act === 'practice-answer') {
       var qi = parseInt(btn.getAttribute('data-qi'), 10);
       var oi = parseInt(btn.getAttribute('data-oi'), 10);
@@ -2717,6 +2734,8 @@
       });
       var fb = box.querySelector('.q-fb');
       if (fb) fb.innerHTML = practiceFeedback(lg, lessonIdx, qi, qq, oi);
+      adCountBump();
+      setTimeout(welcomeAdMaybe, 700);
       return;
     }
     if (act === 'player-save') { playerSaveSubmit(btn); return; }
