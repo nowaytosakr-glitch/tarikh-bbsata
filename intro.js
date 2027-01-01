@@ -5,7 +5,7 @@
  * - لو الفيديو مش راضي يشتغل لأي سبب، البوابة بتتشال فورًا.
  */
 (function () {
-  var KEY = 'ta3lom:intro:v2';
+  var KEY = 'ta3lom:intro:v3';
 
   // تخطي البوابة بالكامل: ?nogate=1 أو #nogate=1
   try {
@@ -39,7 +39,7 @@
 
   var gate = document.createElement('div');
   gate.id = 'introGate';
-  gate.innerHTML = '<video id="introVideo" src="assets/intro.mp4" playsinline preload="auto" muted></video>' +
+  gate.innerHTML = '<video id="introVideo" src="assets/intro-720.mp4" playsinline preload="auto" muted></video>' +
     '<button id="introSound" type="button" aria-label="تشغيل الصوت">🔇</button>' +
     '<button id="introSkip" type="button">تخطي ›</button>';
   document.body.appendChild(gate);
@@ -57,6 +57,7 @@
     gate.classList.add('out');
     document.body.classList.remove('intro-locked');
     setTimeout(function () { if (gate.parentNode) gate.parentNode.removeChild(gate); }, 400);
+    try { window.dispatchEvent(new Event('ta3lom:opened')); } catch (e) {}
   }
 
   skipBtn.addEventListener('click', finish);

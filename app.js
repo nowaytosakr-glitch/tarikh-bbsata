@@ -2862,8 +2862,8 @@
   try {
     visitLog('open');
     window.addEventListener('ta3lom:opened', function () { visitLog('intro'); nameGateMaybe(); });
-    setTimeout(function () { if (!document.getElementById('openGate')) nameGateMaybe(); }, 1200);
-    if (sessionStorage.getItem('ta3lom:opened:v1') === '1') visitLog('intro');
+    setTimeout(function () { if (!document.getElementById('introGate') && !document.getElementById('openGate')) nameGateMaybe(); }, 1200);
+    if (localStorage.getItem('ta3lom:intro:v3') === '1') visitLog('intro');
   } catch (e) {}
   render();
   fwLoad();
