@@ -857,11 +857,23 @@
     setActiveTab('summaries');
     var G = GRADES[state.grade];
     var list = summariesData();
+    /* أولى ثانوي: مفيش ملخصات وحدات — الملخص السريع جوه صفحة كل درس، فالصفحة بتعرض الدروس نفسها */
+    if (!list.length) {
+      var ls = visibleLessons('g1'), rows = '';
+      for (var i = 0; i < ls.length; i++) {
+        var idx = g1Lessons().indexOf(ls[i]);
+        rows += '<a class="row" href="#/lesson/g1/' + idx + '">' +
+          '<div class="row-num">' + (i + 1) + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(cleanLessonTitle(ls[i].title)) + '</div>' +
+          '<div class="row-sub">ملخص سريع' + (ls[i].bookPages ? ' · ص ' + esc(ls[i].bookPages) : '') + '</div></div>' +
+          goIcon() + '</a>';
+      }
+      return '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>الملخصات</h1>' +
+        '<p class="meta">ملخص سريع جوه صفحة كل درس</p></div>' +
+        (rows ? '<div class="card card-tight">' + rows + '</div>' : '');
+    }
     var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>ملخصات الوحدات</h1>' +
       '<p class="meta">ملخص سريع لكل وحدة: الأركان والتواريخ والمفاهيم في صفحات مختصرة</p></div>';
-    if (!list.length) {
-      return head + '<div class="card"><p class="meta">موجودة جوه صفحة كل درس — افتح الدرس وهتلاقي «ملخص سريع» بأرقام صفحات كتاب الوزارة.</p></div>';
-    }
     var rows = list.map(function (u) {
       var n = (u.pages || []).length;
       if (!n || u.soon) {
