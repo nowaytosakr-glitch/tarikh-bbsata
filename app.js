@@ -791,6 +791,7 @@
       '<a class="row" href="#/myresults"><div class="row-main"><div class="row-title">محاولاتي ودرجاتي</div>' +
       '<div class="row-sub">' + (studentToken() ? 'كل امتحان حليته محفوظ عند أ/ عمرو' : 'سجّل عشان نتحفظ نتايجك عند أ/ عمرو') + '</div></div><span class="badge">افتح</span></a>' +
       '<div class="section-head"><h2>الدروس</h2><span class="link">' + lessonsLabel(st.lessons) + '</span></div>' +
+      (state.grade === 'g1' ? '<p class="meta" style="margin:-4px 0 10px">متاح دلوقتي الوحدتين الأولى والثانية — الباقي بينزل</p>' : '') +
       (st.lessons
         ? lessonList(state.grade)
         : soonCard('دروس ' + (state.grade === 'g1' ? 'أولى ثانوي' : 'تانية ثانوي') + ' هتظهر هنا أول ما صفحات الشرح تجهز.')) +
@@ -859,7 +860,7 @@
     var head = '<div class="page-head"><p class="eyebrow">' + esc(G.name) + '</p><h1>ملخصات الوحدات</h1>' +
       '<p class="meta">ملخص سريع لكل وحدة: الأركان والتواريخ والمفاهيم في صفحات مختصرة</p></div>';
     if (!list.length) {
-      return head + '<div class="card"><p class="meta">ملخصات ' + esc(G.name) + ' هتتنزل هنا أول ما تبقى جاهزة.</p></div>';
+      return head + '<div class="card"><p class="meta">موجودة جوه صفحة كل درس — افتح الدرس وهتلاقي «ملخص سريع» بأرقام صفحات كتاب الوزارة.</p></div>';
     }
     var rows = list.map(function (u) {
       var n = (u.pages || []).length;
